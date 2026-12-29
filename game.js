@@ -41,7 +41,35 @@ const state = {
   carvedPoints: [],
   segments: [],
   lastStylus: null,
+  activeBlueprint: 0,
 };
+
+const blueprints = [
+  {
+    name: "Quartz Diamond",
+    points: [
+      { x: 0, y: -0.78 },
+      { x: 0.58, y: 0 },
+      { x: 0, y: 0.78 },
+      { x: -0.58, y: 0 },
+    ],
+  },
+  {
+    name: "Amethyst Hexagon",
+    points: Array.from({ length: 6 }, (_, i) => {
+      const a = (Math.PI / 3) * i - Math.PI / 2;
+      return { x: Math.cos(a) * 0.74, y: Math.sin(a) * 0.74 };
+    }),
+  },
+  {
+    name: "Obsidian Star",
+    points: Array.from({ length: 10 }, (_, i) => {
+      const a = (Math.PI / 5) * i - Math.PI / 2;
+      const r = i % 2 === 0 ? 0.8 : 0.36;
+      return { x: Math.cos(a) * r, y: Math.sin(a) * r };
+    }),
+  },
+];
 
 const keys = new Set();
 
@@ -171,6 +199,40 @@ function updateTracer(rawPoint) {
   }
 }
 
+function drawBlueprintShape(center, radius, pattern, strokeStyle, lineWidth, fillStyle) {
+  const pts = pattern.points;
+  if (!pts || pts.length < 2) return;
+
+  ctx.save();
+  ctx.beginPath();
+  pts.forEach((p, i) => {
+    const px = center.x + p.x * radius;
+    const py = center.y + p.y * radius;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  });
+  ctx.closePath();
+
+  if (fillStyle) {
+    ctx.fillStyle = fillStyle;
+    ctx.fill();
+  }
+  ctx.strokeStyle = strokeStyle;
+  ctx.lineWidth = lineWidth;
+  ctx.setLineDash([7, 5]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Small guide vertices
+  ctx.fillStyle = strokeStyle;
+  for (const p of pts) {
+    ctx.beginPath();
+    ctx.arc(center.x + p.x * radius, center.y + p.y * radius, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 function drawGeode() {
   const { x, y } = state.geodeCenter;
   const r = state.geodeRadius;
@@ -195,6 +257,25 @@ function drawGeode() {
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fillStyle = grad;
   ctx.fill();
+
+  // Scaled target shape projected on the giant crystal wall
+  const pattern = blueprints[state.activeBlueprint] || blueprints[0];
+  const targetRadius = Math.min(r - 22, state.padRadius * state.scale);
+  drawBlueprintShape(
+    state.geodeCenter,
+    targetRadius,
+    pattern,
+    "rgba(216, 180, 254, 0.72)",
+    2.5,
+    "rgba(168, 85, 247, 0.08)"
+  );
+
+  ctx.save();
+  ctx.fillStyle = "rgba(233, 213, 255, 0.8)";
+  ctx.font = "12px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(`Target: ${pattern.name}`, x, y + r - 18);
+  ctx.restore();
 
   // Carved lines
   if (state.segments.length > 0) {
@@ -247,6 +328,17 @@ function drawTracerPad() {
   ctx.stroke();
   ctx.setLineDash([]);
   ctx.restore();
+
+  // Miniature blueprint pattern inside the Tracer Pad
+  const pattern = blueprints[state.activeBlueprint] || blueprints[0];
+  drawBlueprintShape(
+    state.padCenter,
+    r * 0.9,
+    pattern,
+    "rgba(94, 234, 212, 0.85)",
+    2,
+    "rgba(45, 212, 191, 0.08)"
+  );
 
   ctx.fillStyle = player.nearPad ? "#5eead4" : "#b0a9d4";
   ctx.font = "13px system-ui, sans-serif";
@@ -799,15 +891,16 @@ function bindEvents() {
     });
   }
 
-  levelButtons.forEach((btn) => {
+  levelButtons.forEach((btn, idx) => {
     btn.addEventListener("click", () => {
       levelButtons.forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       const newScale = Number(btn.dataset.scale);
       state.scale = newScale;
+      state.activeBlueprint = idx % blueprints.length;
       scaleSlider.value = String(newScale);
       scaleValue.textContent = `${newScale.toFixed(1)}x`;
-      statusText.textContent = `Selected ${btn.dataset.label}`;
+      statusText.textContent = `Selected ${btn.dataset.label} — ${blueprints[state.activeBlueprint].name}`;
     });
   });
 }
