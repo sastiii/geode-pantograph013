@@ -3,6 +3,8 @@ const ctx = canvas.getContext("2d");
 
 const scaleSlider = document.getElementById("scale-slider");
 const scaleValue = document.getElementById("scale-value");
+const blueprintSlider = document.getElementById("blueprint-slider");
+const blueprintValue = document.getElementById("blueprint-value");
 const toggleTraceBtn = document.getElementById("toggle-trace-btn");
 const clearBtn = document.getElementById("clear-btn");
 const statusText = document.getElementById("status-text");
@@ -228,13 +230,31 @@ function drawTracerPad() {
     ctx.shadowBlur = 14;
   }
   ctx.stroke();
+
+  // Miniature blueprint crosshair & concentric guide ring
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = "rgba(196, 181, 253, 0.22)";
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(x - r, y);
+  ctx.lineTo(x + r, y);
+  ctx.moveTo(x, y - r);
+  ctx.lineTo(x, y + r);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(x, y, r * 0.55, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
   ctx.restore();
 
   ctx.fillStyle = player.nearPad ? "#5eead4" : "#b0a9d4";
   ctx.font = "13px system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.fillText(
-    player.nearPad ? "Tracer Pad (Hold Space or Drag)" : "Tracer Pad",
+    player.nearPad
+      ? `Blueprint ${r}px · ${state.scale.toFixed(1)}x (Hold Space or Drag)`
+      : `Blueprint ${r}px · Scale ${state.scale.toFixed(1)}x`,
     x,
     y + r + 24
   );
@@ -733,6 +753,15 @@ function bindEvents() {
     state.scale = Number(scaleSlider.value);
     scaleValue.textContent = `${state.scale.toFixed(1)}x`;
   });
+
+  if (blueprintSlider && blueprintValue) {
+    blueprintSlider.addEventListener("input", () => {
+      state.padRadius = Number(blueprintSlider.value);
+      blueprintValue.textContent = `${state.padRadius}px`;
+      state.tracer = clampToPad(state.tracer);
+      statusText.textContent = `Miniature blueprint set to ${state.padRadius}px (${state.scale.toFixed(1)}x scale)`;
+    });
+  }
 
   toggleTraceBtn.addEventListener("click", () => {
     state.drawing = !state.drawing;
