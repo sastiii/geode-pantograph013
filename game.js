@@ -102,8 +102,8 @@ const obstacles = [
 ];
 
 const shards = [
-  { x: 260, y: 465, r: 12, field: 78, type: "repulse", color: "#2dd4bf", pulse: 0 },
-  { x: 410, y: 310, r: 12, field: 82, type: "slow", color: "#f472b6", pulse: 0 },
+  { x: 260, y: 465, baseX: 260, baseY: 465, r: 12, field: 78, type: "repulse", color: "#2dd4bf", pulse: 0, moveX: 90, moveY: 0, speed: 1.4, phase: 0 },
+  { x: 410, y: 310, baseX: 410, baseY: 310, r: 12, field: 82, type: "slow", color: "#f472b6", pulse: 0, moveX: 0, moveY: 75, speed: 1.8, phase: 1.7 },
 ];
 
 const barriers = [
@@ -796,7 +796,16 @@ function updatePlayer(time) {
   }
 
   // Resonant crystal shard field interactions affecting player movement
+  const movingShards = state.activeBlueprint >= 1;
   for (const shard of shards) {
+    if (movingShards) {
+      shard.x = shard.baseX + Math.sin(time * 0.001 * shard.speed + shard.phase) * shard.moveX;
+      shard.y = shard.baseY + Math.cos(time * 0.001 * shard.speed + shard.phase) * shard.moveY;
+    } else {
+      shard.x = shard.baseX;
+      shard.y = shard.baseY;
+    }
+
     const sx = player.x - shard.x;
     const sy = player.y - shard.y;
     const dist = Math.hypot(sx, sy);
@@ -822,12 +831,14 @@ function updatePlayer(time) {
   }
 
   // Update color-coded barriers (active -> warning -> open) & block player when active
-  const cycleSec = 6.6;
+  const cycleSec = state.activeBlueprint >= 1 ? 4.4 : 6.6;
+  const activeEnd = state.activeBlueprint >= 1 ? 2.1 : 2.8;
+  const warningEnd = state.activeBlueprint >= 1 ? 3.2 : 4.2;
   for (const b of barriers) {
     const t = ((time * 0.001) + b.phase) % cycleSec;
-    if (t < 2.8) {
+    if (t < activeEnd) {
       b.state = "active";
-    } else if (t < 4.2) {
+    } else if (t < warningEnd) {
       b.state = "warning";
     } else {
       b.state = "open";
