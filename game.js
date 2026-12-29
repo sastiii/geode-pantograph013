@@ -42,6 +42,9 @@ const state = {
   segments: [],
   lastStylus: null,
   activeBlueprint: 0,
+  snappedVertex: -1,
+  matchedVertices: new Set(),
+  patternCompleted: false,
 };
 
 const blueprints = [
@@ -169,8 +172,27 @@ function getOutputStylus(tracer) {
   };
 }
 
+function snapToBlueprintVertex(point) {
+  const pattern = blueprints[state.activeBlueprint] || blueprints[0];
+  const radius = state.padRadius * 0.9;
+  const snapThreshold = 16;
+
+  state.snappedVertex = -1;
+  for (let i = 0; i < pattern.points.length; i++) {
+    const p = pattern.points[i];
+    const vx = state.padCenter.x + p.x * radius;
+    const vy = state.padCenter.y + p.y * radius;
+    if (Math.hypot(point.x - vx, point.y - vy) <= snapThreshold) {
+      state.snappedVertex = i;
+      return { x: vx, y: vy };
+    }
+  }
+  return point;
+}
+
 function updateTracer(rawPoint) {
-  state.tracer = clampToPad(rawPoint);
+  const clamped = clampToPad(rawPoint);
+  state.tracer = snapToBlueprintVertex(clamped);
   const stylus = getOutputStylus(state.tracer);
 
   if (state.drawing && state.isPointerDown) {
@@ -190,8 +212,27 @@ function updateTracer(rawPoint) {
       }
       state.carvedPoints.push(stylus);
       state.lastStylus = stylus;
-      scoreText.textContent = `Crystals traced: ${state.segments.length}`;
-      statusText.textContent = "Carving crystal facet...";
+
+      const pattern = blueprints[state.activeBlueprint] || blueprints[0];
+      if (state.snappedVertex >= 0) {
+        state.matchedVertices.add(state.snappedVertex);
+      }
+
+      const total = pattern.points.length;
+      const hit = state.matchedVertices.size;
+      const pct = Math.round((hit / total) * 100);
+
+      if (hit >= total && !state.patternCompleted) {
+        state.patternCompleted = true;
+        scoreText.textContent = `${pattern.name}: 100% Complete!`;
+        statusText.textContent = `Awesome! You accurately traced ${pattern.name}!`;
+      } else if (!state.patternCompleted) {
+        scoreText.textContent = `Accuracy: ${pct}% (${hit}/${total} pts) · Segments: ${state.segments.length}`;
+        statusText.textContent =
+          state.snappedVertex >= 0
+            ? `Snapped to blueprint point ${state.snappedVertex + 1}`
+            : "Carving crystal facet...";
+      }
     } else {
       state.lastStylus = null;
       statusText.textContent = "Stylus reached geode rim";
@@ -223,13 +264,26 @@ function drawBlueprintShape(center, radius, pattern, strokeStyle, lineWidth, fil
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Small guide vertices
-  ctx.fillStyle = strokeStyle;
-  for (const p of pts) {
+  // Small guide vertices (highlight matched & snapped points)
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    const px = center.x + p.x * radius;
+    const py = center.y + p.y * radius;
+    const matched = state.matchedVertices.has(i);
+    const snapped = state.snappedVertex === i;
+
     ctx.beginPath();
-    ctx.arc(center.x + p.x * radius, center.y + p.y * radius, 3, 0, Math.PI * 2);
+    ctx.arc(px, py, snapped ? 6.5 : matched ? 5 : 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = matched ? "#5eead4" : snapped ? "#f472b6" : strokeStyle;
+    if (matched || snapped) {
+      ctx.shadowColor = matched ? "#2dd4bf" : "#f472b6";
+      ctx.shadowBlur = 10;
+    } else {
+      ctx.shadowBlur = 0;
+    }
     ctx.fill();
   }
+  ctx.shadowBlur = 0;
   ctx.restore();
 }
 
@@ -866,6 +920,8 @@ function bindEvents() {
     state.segments = [];
     state.carvedPoints = [];
     state.lastStylus = null;
+    state.matchedVertices.clear();
+    state.patternCompleted = false;
     scoreText.textContent = "Crystals traced: 0";
     statusText.textContent = "Geode cleared";
   });
@@ -898,6 +954,8 @@ function bindEvents() {
       const newScale = Number(btn.dataset.scale);
       state.scale = newScale;
       state.activeBlueprint = idx % blueprints.length;
+      state.matchedVertices.clear();
+      state.patternCompleted = false;
       scaleSlider.value = String(newScale);
       scaleValue.textContent = `${newScale.toFixed(1)}x`;
       statusText.textContent = `Selected ${btn.dataset.label} — ${blueprints[state.activeBlueprint].name}`;
