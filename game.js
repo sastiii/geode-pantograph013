@@ -134,8 +134,10 @@ const obstacles = [
 ];
 
 const shards = [
-  { x: 260, y: 465, baseX: 260, baseY: 465, r: 12, field: 78, type: "repulse", color: "#2dd4bf", pulse: 0, moveX: 90, moveY: 0, speed: 1.4, phase: 0 },
-  { x: 410, y: 310, baseX: 410, baseY: 310, r: 12, field: 82, type: "slow", color: "#f472b6", pulse: 0, moveX: 0, moveY: 75, speed: 1.8, phase: 1.7 },
+  { x: 260, y: 465, baseX: 260, baseY: 465, r: 12, field: 78, type: "repulse", color: "#2dd4bf", pulse: 0, moveX: 90, moveY: 0, speed: 1.4, phase: 0, minLevel: 0 },
+  { x: 410, y: 310, baseX: 410, baseY: 310, r: 12, field: 82, type: "slow", color: "#f472b6", pulse: 0, moveX: 0, moveY: 75, speed: 1.8, phase: 1.7, minLevel: 0 },
+  { x: 290, y: 205, baseX: 290, baseY: 205, r: 13, field: 72, type: "repulse", color: "#38bdf8", pulse: 0, moveX: 70, moveY: 40, speed: 2.2, phase: 0.8, minLevel: 2 },
+  { x: 475, y: 390, baseX: 475, baseY: 390, r: 13, field: 74, type: "slow", color: "#c084fc", pulse: 0, moveX: 55, moveY: 60, speed: 2.0, phase: 2.5, minLevel: 2 },
 ];
 
 const barriers = [
@@ -893,6 +895,7 @@ function updatePlayer(time) {
   // Resonant crystal shard field interactions affecting player movement
   const movingShards = state.activeBlueprint >= 1;
   for (const shard of shards) {
+    if (state.activeBlueprint < shard.minLevel) continue;
     if (movingShards) {
       shard.x = shard.baseX + Math.sin(time * 0.001 * shard.speed + shard.phase) * shard.moveX;
       shard.y = shard.baseY + Math.cos(time * 0.001 * shard.speed + shard.phase) * shard.moveY;
@@ -904,7 +907,19 @@ function updatePlayer(time) {
     const sx = player.x - shard.x;
     const sy = player.y - shard.y;
     const dist = Math.hypot(sx, sy);
-    if (dist < shard.field && dist > 0.001) {
+    const coreMin = player.radius + shard.r;
+    if (dist < coreMin && dist > 0.001) {
+      // Smooth elastic bounce off the solid crystal shard core
+      const nx = sx / dist;
+      const ny = sy / dist;
+      player.x += nx * (coreMin - dist);
+      player.y += ny * (coreMin - dist);
+      player.vx = nx * 210;
+      player.vy = ny * 210;
+      player.target = null;
+      shard.pulse = 1;
+      statusText.textContent = "Bounced off resonant crystal shard!";
+    } else if (dist < shard.field && dist > 0.001) {
       shard.pulse = 1;
       const strength = 1 - dist / shard.field;
       if (shard.type === "repulse") {
@@ -926,17 +941,21 @@ function updatePlayer(time) {
   }
 
   // Update color-coded barriers (active -> warning -> open) & block player when active
-  const cycleSec = state.activeBlueprint >= 1 ? 4.4 : 6.6;
-  const activeEnd = state.activeBlueprint >= 1 ? 2.1 : 2.8;
-  const warningEnd = state.activeBlueprint >= 1 ? 3.2 : 4.2;
+  const isLevel3 = state.activeBlueprint === 2;
+  const cycleSec = isLevel3 ? 3.0 : state.activeBlueprint >= 1 ? 4.4 : 6.6;
+  const activeEnd = isLevel3 ? 1.5 : state.activeBlueprint >= 1 ? 2.1 : 2.8;
+  const warningEnd = isLevel3 ? 2.2 : state.activeBlueprint >= 1 ? 3.2 : 4.2;
   for (const b of barriers) {
     const t = ((time * 0.001) + b.phase) % cycleSec;
     if (t < activeEnd) {
       b.state = "active";
+      b.timeLeft = Math.max(0, activeEnd - t);
     } else if (t < warningEnd) {
       b.state = "warning";
+      b.timeLeft = Math.max(0, warningEnd - t);
     } else {
       b.state = "open";
+      b.timeLeft = Math.max(0, cycleSec - t);
     }
 
     const targetAlpha =
@@ -1118,6 +1137,7 @@ function drawObstacles(time) {
 
 function drawShards(time) {
   for (const shard of shards) {
+    if (state.activeBlueprint < shard.minLevel) continue;
     const wave = 0.5 + 0.5 * Math.sin(time * 0.005 + shard.x * 0.03);
     const ringRadius = shard.field * (0.45 + wave * 0.55);
 
@@ -1208,6 +1228,19 @@ function drawBarriers(time) {
       ctx.arc(b.x, b.y + b.h / 2, 6, 0, Math.PI * 2);
       ctx.arc(b.x + b.w, b.y + b.h / 2, 6, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    // Timed countdown badge in Level 3
+    if (state.activeBlueprint === 2 && typeof b.timeLeft === "number") {
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 10px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(
+        `${b.label} ${b.timeLeft.toFixed(1)}s`,
+        b.x + b.w / 2,
+        b.y - 10
+      );
     }
     ctx.restore();
   }
