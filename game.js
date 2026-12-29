@@ -47,6 +47,7 @@ const state = {
   snappedVertex: -1,
   matchedVertices: new Set(),
   patternCompleted: false,
+  level3Unlocked: false,
 };
 
 const blueprints = [
@@ -247,8 +248,30 @@ function updateTracer(rawPoint) {
         state.patternCompleted = true;
         scoreText.textContent = `${pattern.name}: 100% Complete!`;
         statusText.textContent = `Awesome! You accurately traced ${pattern.name}!`;
-        if (state.activeBlueprint === 0 && levelCompleteOverlay) {
-          levelCompleteOverlay.classList.remove("hidden");
+        if (levelCompleteOverlay) {
+          const titleEl = document.getElementById("complete-title");
+          const taglineEl = levelCompleteOverlay.querySelector(".start-tagline");
+          const rewardItems = levelCompleteOverlay.querySelectorAll(".reward-item");
+          if (state.activeBlueprint === 0) {
+            if (titleEl) titleEl.textContent = "Level 1 Complete!";
+            if (taglineEl) taglineEl.textContent = "You mastered the Quartz Diamond two-node pantograph";
+            if (rewardItems[0]) rewardItems[0].innerHTML = "<strong>+150</strong><span>Crystal Shards</span>";
+            if (rewardItems[1]) rewardItems[1].innerHTML = "<strong>★</strong><span>Quartz Apprentice</span>";
+            if (nextLevelBtn) nextLevelBtn.textContent = "Continue to Level 2";
+            levelCompleteOverlay.classList.remove("hidden");
+          } else if (state.activeBlueprint === 1) {
+            state.level3Unlocked = true;
+            if (levelButtons[2]) {
+              levelButtons[2].disabled = false;
+              levelButtons[2].textContent = "3 · Obsidian";
+            }
+            if (titleEl) titleEl.textContent = "Level 2 Complete!";
+            if (taglineEl) taglineEl.textContent = "Level 3 (Obsidian Star) is now unlocked!";
+            if (rewardItems[0]) rewardItems[0].innerHTML = "<strong>+300</strong><span>Crystal Shards</span>";
+            if (rewardItems[1]) rewardItems[1].innerHTML = "<strong>◆</strong><span>Amethyst Artisan</span>";
+            if (nextLevelBtn) nextLevelBtn.textContent = "Continue to Level 3";
+            levelCompleteOverlay.classList.remove("hidden");
+          }
         }
       } else if (!state.patternCompleted) {
         scoreText.textContent = `Accuracy: ${pct}% (${hit}/${total} pts) · Segments: ${state.segments.length}`;
@@ -1257,8 +1280,17 @@ function bindEvents() {
     });
   }
 
+  if (levelButtons[2] && !state.level3Unlocked) {
+    levelButtons[2].disabled = true;
+    levelButtons[2].textContent = "3 · Locked";
+  }
+
   levelButtons.forEach((btn, idx) => {
     btn.addEventListener("click", () => {
+      if (idx === 2 && !state.level3Unlocked) {
+        statusText.textContent = "Complete Level 2 to unlock Level 3!";
+        return;
+      }
       levelButtons.forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       const newScale = Number(btn.dataset.scale);
@@ -1275,18 +1307,23 @@ function bindEvents() {
   if (nextLevelBtn && levelCompleteOverlay) {
     nextLevelBtn.addEventListener("click", () => {
       levelCompleteOverlay.classList.add("hidden");
-      state.activeBlueprint = 1;
-      state.scale = 1.8;
-      scaleSlider.value = "1.8";
-      scaleValue.textContent = "1.8x";
+      const nextIdx = state.activeBlueprint === 0 ? 1 : 2;
+      const nextScale = nextIdx === 1 ? 1.8 : 2.2;
+      state.activeBlueprint = nextIdx;
+      state.scale = nextScale;
+      scaleSlider.value = String(nextScale);
+      scaleValue.textContent = `${nextScale.toFixed(1)}x`;
       state.segments = [];
       state.carvedPoints = [];
       state.lastStylus = null;
       state.matchedVertices.clear();
       state.patternCompleted = false;
-      levelButtons.forEach((b, i) => b.classList.toggle("active", i === 1));
+      levelButtons.forEach((b, i) => b.classList.toggle("active", i === nextIdx));
       scoreText.textContent = "Crystals traced: 0";
-      statusText.textContent = "Level 2: Amethyst Hexagon unlocked!";
+      statusText.textContent =
+        nextIdx === 1
+          ? "Level 2: Amethyst Hexagon unlocked!"
+          : "Level 3: Obsidian Star unlocked!";
     });
   }
 }
