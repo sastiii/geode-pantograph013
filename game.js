@@ -104,6 +104,12 @@ const shards = [
   { x: 410, y: 310, r: 12, field: 82, type: "slow", color: "#f472b6", pulse: 0 },
 ];
 
+const barriers = [
+  { x: 325, y: 200, w: 12, h: 120, color: "#ef4444", glow: "rgba(239,68,68,0.65)", label: "RED", phase: 0, state: "active", alpha: 1 },
+  { x: 455, y: 215, w: 12, h: 130, color: "#f59e0b", glow: "rgba(245,158,11,0.65)", label: "AMBER", phase: 2.2, state: "warning", alpha: 0.7 },
+  { x: 210, y: 115, w: 120, h: 12, color: "#06b6d4", glow: "rgba(6,182,212,0.65)", label: "CYAN", phase: 4.4, state: "open", alpha: 0.2 },
+];
+
 const environment = {
   crystals: [
     // Top-left cluster
@@ -758,6 +764,46 @@ function updatePlayer(time) {
     }
   }
 
+  // Update color-coded barriers (active -> warning -> open) & block player when active
+  const cycleSec = 6.6;
+  for (const b of barriers) {
+    const t = ((time * 0.001) + b.phase) % cycleSec;
+    if (t < 2.8) {
+      b.state = "active";
+    } else if (t < 4.2) {
+      b.state = "warning";
+    } else {
+      b.state = "open";
+    }
+
+    const targetAlpha =
+      b.state === "active"
+        ? 1
+        : b.state === "warning"
+          ? 0.45 + 0.4 * Math.abs(Math.sin(time * 0.015))
+          : 0.16;
+    b.alpha += (targetAlpha - b.alpha) * Math.min(1, dt * 8);
+
+    if (b.state === "active") {
+      const closestX = Math.max(b.x, Math.min(player.x, b.x + b.w));
+      const closestY = Math.max(b.y, Math.min(player.y, b.y + b.h));
+      const bx = player.x - closestX;
+      const by = player.y - closestY;
+      const bDist = Math.hypot(bx, by);
+      if (bDist < player.radius) {
+        const nx = bDist > 0.001 ? bx / bDist : 1;
+        const ny = bDist > 0.001 ? by / bDist : 0;
+        const overlap = player.radius - bDist;
+        player.x += nx * overlap;
+        player.y += ny * overlap;
+        player.vx *= 0.35;
+        player.vy *= 0.35;
+        player.target = null;
+        statusText.textContent = `${b.label} barrier is active! Wait for it to open.`;
+      }
+    }
+  }
+
   // Check proximity to the Tracer Pad for pantograph interaction
   const padDist = Math.hypot(player.x - state.padCenter.x, player.y - state.padCenter.y);
   player.nearPad = padDist <= state.padRadius + 48;
@@ -959,6 +1005,51 @@ function drawShards(time) {
   }
 }
 
+function drawBarriers(time) {
+  for (const b of barriers) {
+    ctx.save();
+    ctx.globalAlpha = b.alpha;
+    ctx.fillStyle = b.color;
+    ctx.shadowColor = b.glow;
+    ctx.shadowBlur = b.state === "active" ? 18 : b.state === "warning" ? 12 : 4;
+
+    if (b.state === "open") {
+      ctx.strokeStyle = b.color;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.strokeRect(b.x, b.y, b.w, b.h);
+      ctx.setLineDash([]);
+    } else {
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+      // Animated energy shimmer
+      const shimmer = 0.25 + 0.35 * Math.sin(time * 0.012 + b.phase);
+      ctx.fillStyle = `rgba(255, 255, 255, ${shimmer})`;
+      if (b.w < b.h) {
+        ctx.fillRect(b.x + 3, b.y, b.w - 6, b.h);
+      } else {
+        ctx.fillRect(b.x, b.y + 3, b.w, b.h - 6);
+      }
+    }
+
+    // Emitter end caps
+    ctx.globalAlpha = 0.95;
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = "#e2e8f0";
+    if (b.w < b.h) {
+      ctx.beginPath();
+      ctx.arc(b.x + b.w / 2, b.y, 6, 0, Math.PI * 2);
+      ctx.arc(b.x + b.w / 2, b.y + b.h, 6, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.arc(b.x, b.y + b.h / 2, 6, 0, Math.PI * 2);
+      ctx.arc(b.x + b.w, b.y + b.h / 2, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
 function render(time = 0) {
   updatePlayer(time);
   ctx.clearRect(0, 0, BASE_WIDTH, BASE_HEIGHT);
@@ -971,6 +1062,7 @@ function render(time = 0) {
 
   drawObstacles(time);
   drawShards(time);
+  drawBarriers(time);
   drawTracerPad();
   drawGeode();
   const stylus = getOutputStylus(state.tracer);
