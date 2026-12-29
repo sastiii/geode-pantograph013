@@ -48,7 +48,38 @@ const state = {
   matchedVertices: new Set(),
   patternCompleted: false,
   level3Unlocked: false,
+  level3Stage: 0,
 };
+
+const level3Patterns = [
+  {
+    name: "Obsidian Rosette",
+    scale: 2.2,
+    points: Array.from({ length: 12 }, (_, i) => {
+      const a = (Math.PI / 6) * i - Math.PI / 2;
+      const r = i % 2 === 0 ? 0.84 : 0.42;
+      return { x: Math.cos(a) * r, y: Math.sin(a) * r };
+    }),
+  },
+  {
+    name: "Prism Spire",
+    scale: 2.4,
+    points: Array.from({ length: 14 }, (_, i) => {
+      const a = (Math.PI / 7) * i - Math.PI / 2;
+      const r = i % 2 === 0 ? 0.86 : 0.34;
+      return { x: Math.cos(a) * r, y: Math.sin(a) * r };
+    }),
+  },
+  {
+    name: "Grand Geode Lotus",
+    scale: 2.6,
+    points: Array.from({ length: 16 }, (_, i) => {
+      const a = (Math.PI / 8) * i - Math.PI / 2;
+      const r = i % 4 === 0 ? 0.88 : i % 2 === 0 ? 0.62 : 0.36;
+      return { x: Math.cos(a) * r, y: Math.sin(a) * r };
+    }),
+  },
+];
 
 const blueprints = [
   {
@@ -197,7 +228,7 @@ function getOutputStylus(tracer) {
 function snapToBlueprintVertex(point) {
   const pattern = blueprints[state.activeBlueprint] || blueprints[0];
   const radius = state.padRadius * 0.9;
-  const snapThreshold = 16;
+  const snapThreshold = state.activeBlueprint === 2 ? 12 : 16;
 
   state.snappedVertex = -1;
   for (let i = 0; i < pattern.points.length; i++) {
@@ -270,6 +301,27 @@ function updateTracer(rawPoint) {
             if (rewardItems[0]) rewardItems[0].innerHTML = "<strong>+300</strong><span>Crystal Shards</span>";
             if (rewardItems[1]) rewardItems[1].innerHTML = "<strong>◆</strong><span>Amethyst Artisan</span>";
             if (nextLevelBtn) nextLevelBtn.textContent = "Continue to Level 3";
+            levelCompleteOverlay.classList.remove("hidden");
+          } else if (state.activeBlueprint === 2 && state.level3Stage < level3Patterns.length - 1) {
+            state.level3Stage += 1;
+            const nextPat = level3Patterns[state.level3Stage];
+            blueprints[2] = nextPat;
+            state.scale = nextPat.scale;
+            scaleSlider.value = String(nextPat.scale);
+            scaleValue.textContent = `${nextPat.scale.toFixed(1)}x`;
+            state.segments = [];
+            state.carvedPoints = [];
+            state.lastStylus = null;
+            state.matchedVertices.clear();
+            state.patternCompleted = false;
+            scoreText.textContent = `Stage ${state.level3Stage + 1}/${level3Patterns.length}: ${nextPat.name}`;
+            statusText.textContent = `Challenge up! Trace ${nextPat.name} at ${nextPat.scale.toFixed(1)}x scale.`;
+          } else if (state.activeBlueprint === 2) {
+            if (titleEl) titleEl.textContent = "Victory! Master Geode Carved!";
+            if (taglineEl) taglineEl.textContent = "You conquered every Level 3 scaling challenge!";
+            if (rewardItems[0]) rewardItems[0].innerHTML = "<strong>+1000</strong><span>Crystal Shards</span>";
+            if (rewardItems[1]) rewardItems[1].innerHTML = "<strong>✦</strong><span>Grand Pantographer</span>";
+            if (nextLevelBtn) nextLevelBtn.textContent = "Play Again";
             levelCompleteOverlay.classList.remove("hidden");
           }
         }
