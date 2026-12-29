@@ -99,6 +99,11 @@ const obstacles = [
   { x: 435, y: 500, r: 20, color: "#6366f1", glow: "#a5b4fc", bump: 0 },
 ];
 
+const shards = [
+  { x: 260, y: 465, r: 12, field: 78, type: "repulse", color: "#2dd4bf", pulse: 0 },
+  { x: 410, y: 310, r: 12, field: 82, type: "slow", color: "#f472b6", pulse: 0 },
+];
+
 const environment = {
   crystals: [
     // Top-left cluster
@@ -727,6 +732,32 @@ function updatePlayer(time) {
     }
   }
 
+  // Resonant crystal shard field interactions affecting player movement
+  for (const shard of shards) {
+    const sx = player.x - shard.x;
+    const sy = player.y - shard.y;
+    const dist = Math.hypot(sx, sy);
+    if (dist < shard.field && dist > 0.001) {
+      shard.pulse = 1;
+      const strength = 1 - dist / shard.field;
+      if (shard.type === "repulse") {
+        // Push the player gently outward from the shard
+        const force = 260 * strength * dt;
+        player.vx += (sx / dist) * force;
+        player.vy += (sy / dist) * force;
+        statusText.textContent = "Repulsed by resonant crystal shard!";
+      } else if (shard.type === "slow") {
+        // Dampen movement speed inside the humming shard field
+        const damp = Math.max(0.55, 1 - strength * 0.45);
+        player.vx *= damp;
+        player.vy *= damp;
+        statusText.textContent = "Slowed by humming crystal shard!";
+      }
+    } else if (shard.pulse > 0) {
+      shard.pulse = Math.max(0, shard.pulse - dt * 2.5);
+    }
+  }
+
   // Check proximity to the Tracer Pad for pantograph interaction
   const padDist = Math.hypot(player.x - state.padCenter.x, player.y - state.padCenter.y);
   player.nearPad = padDist <= state.padRadius + 48;
@@ -876,6 +907,58 @@ function drawObstacles(time) {
   }
 }
 
+function drawShards(time) {
+  for (const shard of shards) {
+    const wave = 0.5 + 0.5 * Math.sin(time * 0.005 + shard.x * 0.03);
+    const ringRadius = shard.field * (0.45 + wave * 0.55);
+
+    ctx.save();
+    ctx.translate(shard.x, shard.y);
+
+    // Expanding resonance wave ring
+    ctx.beginPath();
+    ctx.arc(0, 0, ringRadius, 0, Math.PI * 2);
+    ctx.strokeStyle = shard.color;
+    ctx.globalAlpha = 0.18 + shard.pulse * 0.35 + (1 - wave) * 0.18;
+    ctx.lineWidth = shard.pulse > 0 ? 2.5 : 1.5;
+    ctx.stroke();
+
+    // Subtle field boundary
+    ctx.globalAlpha = 0.12 + shard.pulse * 0.12;
+    ctx.setLineDash([4, 6]);
+    ctx.beginPath();
+    ctx.arc(0, 0, shard.field, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Core floating shard
+    ctx.globalAlpha = 1;
+    ctx.rotate(Math.sin(time * 0.002 + shard.y) * 0.18);
+    ctx.shadowColor = shard.color;
+    ctx.shadowBlur = 16 + shard.pulse * 12;
+    ctx.fillStyle = shard.color;
+    ctx.beginPath();
+    ctx.moveTo(0, -shard.r * 1.45);
+    ctx.lineTo(shard.r * 0.72, 0);
+    ctx.lineTo(0, shard.r * 1.45);
+    ctx.lineTo(-shard.r * 0.72, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
+    ctx.beginPath();
+    ctx.moveTo(0, -shard.r * 0.9);
+    ctx.lineTo(shard.r * 0.35, 0);
+    ctx.lineTo(0, shard.r * 0.2);
+    ctx.lineTo(-shard.r * 0.35, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+  }
+}
+
 function render(time = 0) {
   updatePlayer(time);
   ctx.clearRect(0, 0, BASE_WIDTH, BASE_HEIGHT);
@@ -887,6 +970,7 @@ function render(time = 0) {
   drawFloatingMotes(time);
 
   drawObstacles(time);
+  drawShards(time);
   drawTracerPad();
   drawGeode();
   const stylus = getOutputStylus(state.tracer);
