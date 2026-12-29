@@ -500,7 +500,34 @@ function drawPantographArms(stylus) {
   const anchor = state.anchor;
   const tracer = state.tracer;
 
-  // True 4-bar parallelogram style linkage nodes
+  // Level 1: Simple two-node pantograph (Tracer -> Stylus) for the intro challenge
+  if (state.activeBlueprint === 0) {
+    drawQuartzBar(tracer, stylus, "#99f6e4");
+    drawFacetNode(tracer, 12, "#a855f7", "#ffffff", "Tracer");
+    drawFacetNode(
+      stylus,
+      10,
+      state.drawing ? "#2dd4bf" : "#f59e0b",
+      "#ffffff",
+      "Stylus"
+    );
+
+    ctx.save();
+    ctx.fillStyle = "rgba(233, 213, 255, 0.85)";
+    ctx.font = "12px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    const hit = state.matchedVertices.size;
+    const total = blueprints[0].points.length;
+    ctx.fillText(
+      `Level 1 Intro: Connect all ${total} Quartz Diamond points (${hit}/${total})`,
+      BASE_WIDTH * 0.5,
+      36
+    );
+    ctx.restore();
+    return;
+  }
+
+  // Levels 2 & 3: Full 4-bar parallelogram style linkage nodes
   const midX = (anchor.x + stylus.x) * 0.5;
   const midY = (anchor.y + stylus.y) * 0.5;
   const upperJoint = {
