@@ -40,6 +40,20 @@ const state = {
   lastStylus: null,
 };
 
+const keys = new Set();
+
+const player = {
+  x: 430,
+  y: 440,
+  vx: 0,
+  vy: 0,
+  speed: 220,
+  facing: 1,
+  walkPhase: 0,
+  isMoving: false,
+  lastTime: 0,
+};
+
 const environment = {
   crystals: [
     // Top-left cluster
@@ -389,7 +403,138 @@ function drawFloatingMotes(time) {
   ctx.restore();
 }
 
+function updatePlayer(time) {
+  const dt = player.lastTime ? Math.min((time - player.lastTime) / 1000, 0.05) : 0;
+  player.lastTime = time;
+
+  let dx = 0;
+  let dy = 0;
+  if (keys.has("ArrowLeft") || keys.has("KeyA")) dx -= 1;
+  if (keys.has("ArrowRight") || keys.has("KeyD")) dx += 1;
+  if (keys.has("ArrowUp") || keys.has("KeyW")) dy -= 1;
+  if (keys.has("ArrowDown") || keys.has("KeyS")) dy += 1;
+
+  if (dx !== 0 || dy !== 0) {
+    const len = Math.hypot(dx, dy);
+    dx /= len;
+    dy /= len;
+    player.vx = dx * player.speed;
+    player.vy = dy * player.speed;
+    player.x += player.vx * dt;
+    player.y += player.vy * dt;
+    if (dx !== 0) player.facing = dx > 0 ? 1 : -1;
+    player.isMoving = true;
+    player.walkPhase += dt * 11;
+  } else {
+    player.vx = 0;
+    player.vy = 0;
+    player.isMoving = false;
+  }
+
+  // Keep player inside the open cavern area
+  player.x = Math.max(48, Math.min(BASE_WIDTH - 48, player.x));
+  player.y = Math.max(105, Math.min(BASE_HEIGHT - 85, player.y));
+}
+
+function drawPlayer(time) {
+  const bob = player.isMoving
+    ? Math.abs(Math.sin(player.walkPhase)) * -5
+    : Math.sin(time * 0.004) * 2.5;
+  const legSwing = player.isMoving ? Math.sin(player.walkPhase) * 9 : 0;
+  const armSwing = player.isMoving ? Math.cos(player.walkPhase) * 8 : 0;
+
+  ctx.save();
+  ctx.translate(player.x, player.y);
+
+  // Soft ground shadow
+  ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+  ctx.beginPath();
+  ctx.ellipse(0, 26, 16, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.translate(0, bob);
+  ctx.scale(player.facing, 1);
+
+  // Back leg
+  ctx.strokeStyle = "#6366f1";
+  ctx.lineWidth = 6;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(-4, 6);
+  ctx.lineTo(-4 - legSwing, 23);
+  ctx.stroke();
+
+  // Front leg
+  ctx.strokeStyle = "#818cf8";
+  ctx.beginPath();
+  ctx.moveTo(4, 6);
+  ctx.lineTo(4 + legSwing, 23);
+  ctx.stroke();
+
+  // Cloak / torso
+  const bodyGrad = ctx.createLinearGradient(-12, -16, 12, 12);
+  bodyGrad.addColorStop(0, "#7c3aed");
+  bodyGrad.addColorStop(1, "#312e81");
+  ctx.fillStyle = bodyGrad;
+  ctx.beginPath();
+  ctx.moveTo(-11, 10);
+  ctx.lineTo(-8, -14);
+  ctx.lineTo(8, -14);
+  ctx.lineTo(12, 10);
+  ctx.closePath();
+  ctx.fill();
+
+  // Lantern arm holding a glowing crystal shard
+  ctx.strokeStyle = "#c4b5fd";
+  ctx.lineWidth = 4.5;
+  ctx.beginPath();
+  ctx.moveTo(6, -8);
+  ctx.lineTo(16, -2 + armSwing * 0.4);
+  ctx.stroke();
+
+  ctx.save();
+  ctx.translate(18, -3 + armSwing * 0.4);
+  ctx.fillStyle = "#5eead4";
+  ctx.shadowColor = "#2dd4bf";
+  ctx.shadowBlur = 14;
+  ctx.beginPath();
+  ctx.moveTo(0, -7);
+  ctx.lineTo(4, 0);
+  ctx.lineTo(0, 7);
+  ctx.lineTo(-4, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // Head
+  ctx.fillStyle = "#e0e7ff";
+  ctx.beginPath();
+  ctx.arc(0, -23, 10, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Explorer crystal visor / eyes
+  ctx.fillStyle = "#2dd4bf";
+  ctx.shadowColor = "#2dd4bf";
+  ctx.shadowBlur = 6;
+  ctx.beginPath();
+  ctx.arc(4, -24, 2.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Small amethyst crest on hood
+  ctx.fillStyle = "#f472b6";
+  ctx.beginPath();
+  ctx.moveTo(-3, -32);
+  ctx.lineTo(0, -39);
+  ctx.lineTo(3, -32);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.restore();
+}
+
 function render(time = 0) {
+  updatePlayer(time);
   ctx.clearRect(0, 0, BASE_WIDTH, BASE_HEIGHT);
 
   drawCaveBackground();
@@ -402,12 +547,28 @@ function render(time = 0) {
   drawGeode();
   const stylus = getOutputStylus(state.tracer);
   drawPantographArms(stylus);
+  drawPlayer(time);
 
   requestAnimationFrame(render);
 }
 
 function bindEvents() {
   window.addEventListener("resize", resizeCanvas);
+
+  window.addEventListener("keydown", (event) => {
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "KeyW", "KeyA", "KeyS", "KeyD"].includes(event.code)) {
+      keys.add(event.code);
+      event.preventDefault();
+    }
+  });
+
+  window.addEventListener("keyup", (event) => {
+    keys.delete(event.code);
+  });
+
+  window.addEventListener("blur", () => {
+    keys.clear();
+  });
 
   canvas.addEventListener("pointerdown", (event) => {
     state.isPointerDown = true;
