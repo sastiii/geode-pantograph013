@@ -532,7 +532,7 @@ function drawPantographArms(stylus) {
     return;
   }
 
-  // Levels 2 & 3: Full 4-bar parallelogram style linkage nodes
+  // Levels 2 & 3: Advanced multi-node pantograph linkage
   const midX = (anchor.x + stylus.x) * 0.5;
   const midY = (anchor.y + stylus.y) * 0.5;
   const upperJoint = {
@@ -543,6 +543,10 @@ function drawPantographArms(stylus) {
     x: tracer.x + (stylus.x - anchor.x) * 0.22,
     y: Math.max(anchor.y, tracer.y) + 78,
   };
+  const pivotHub = {
+    x: (anchor.x + upperJoint.x + lowerJoint.x + stylus.x) * 0.25,
+    y: (anchor.y + upperJoint.y + lowerJoint.y + stylus.y) * 0.25,
+  };
 
   // Connecting quartz facet rods
   drawQuartzBar(anchor, upperJoint, "#d8b4fe");
@@ -551,11 +555,16 @@ function drawPantographArms(stylus) {
   drawQuartzBar(tracer, upperJoint, "#f5d0fe");
   drawQuartzBar(tracer, lowerJoint, "#a5b4fc");
   drawQuartzBar(lowerJoint, stylus, "#5eead4");
+  drawQuartzBar(pivotHub, anchor, "#a78bfa");
+  drawQuartzBar(pivotHub, upperJoint, "#e879f9");
+  drawQuartzBar(pivotHub, lowerJoint, "#818cf8");
+  drawQuartzBar(pivotHub, stylus, "#2dd4bf");
 
   // Linked diamond nodes
   drawFacetNode(anchor, 10, "#94a3b8", "#f8fafc", "Anchor");
   drawFacetNode(upperJoint, 8, "#c084fc", "#f5d0fe");
   drawFacetNode(lowerJoint, 8, "#818cf8", "#e0e7ff");
+  drawFacetNode(pivotHub, 9, "#e879f9", "#ffffff", "Hub");
   drawFacetNode(tracer, 11, "#a855f7", "#ffffff", "Tracer");
   drawFacetNode(
     stylus,
@@ -564,6 +573,22 @@ function drawPantographArms(stylus) {
     "#ffffff",
     "Stylus"
   );
+
+  // Active level challenge banner
+  ctx.save();
+  ctx.fillStyle = "rgba(233, 213, 255, 0.88)";
+  ctx.font = "12px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  const activePattern = blueprints[state.activeBlueprint] || blueprints[1];
+  const hit = state.matchedVertices.size;
+  const total = activePattern.points.length;
+  const levelNum = state.activeBlueprint + 1;
+  ctx.fillText(
+    `Level ${levelNum}: Multi-Node Pantograph · Connect ${activePattern.name} points (${hit}/${total})`,
+    BASE_WIDTH * 0.5,
+    36
+  );
+  ctx.restore();
 }
 
 function drawCaveBackground() {
