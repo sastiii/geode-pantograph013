@@ -40,6 +40,35 @@ const state = {
   lastStylus: null,
 };
 
+const environment = {
+  crystals: [
+    // Top-left cluster
+    { x: 42, y: 18, w: 22, h: 86, angle: 0.35, color: "#a855f7", glow: "#c084fc" },
+    { x: 70, y: 10, w: 16, h: 62, angle: 0.52, color: "#2dd4bf", glow: "#5eead4" },
+    { x: 20, y: 42, w: 18, h: 70, angle: 0.18, color: "#7c3aed", glow: "#a78bfa" },
+    // Top-right cluster
+    { x: 910, y: 16, w: 24, h: 92, angle: -0.32, color: "#2dd4bf", glow: "#5eead4" },
+    { x: 878, y: 12, w: 18, h: 66, angle: -0.5, color: "#f472b6", glow: "#f9a8d4" },
+    { x: 940, y: 48, w: 16, h: 72, angle: -0.18, color: "#7c3aed", glow: "#c4b5fd" },
+    // Bottom-left cluster
+    { x: 44, y: 562, w: 26, h: 98, angle: -0.28, color: "#7c3aed", glow: "#a78bfa" },
+    { x: 76, y: 572, w: 18, h: 64, angle: -0.46, color: "#f472b6", glow: "#f9a8d4" },
+    { x: 18, y: 525, w: 18, h: 74, angle: -0.12, color: "#2dd4bf", glow: "#5eead4" },
+    // Bottom-right cluster
+    { x: 912, y: 562, w: 26, h: 104, angle: 0.3, color: "#a855f7", glow: "#d8b4fe" },
+    { x: 876, y: 572, w: 18, h: 68, angle: 0.48, color: "#2dd4bf", glow: "#5eead4" },
+    { x: 940, y: 520, w: 18, h: 72, angle: 0.14, color: "#6366f1", glow: "#a5b4fc" },
+  ],
+  motes: Array.from({ length: 28 }, (_, i) => ({
+    x: ((i * 137) % BASE_WIDTH),
+    y: ((i * 91) % BASE_HEIGHT),
+    r: 1.2 + (i % 3) * 0.9,
+    speed: 0.0005 + (i % 5) * 0.00018,
+    phase: i * 1.3,
+    color: i % 3 === 0 ? "#5eead4" : i % 3 === 1 ? "#d8b4fe" : "#f9a8d4",
+  })),
+};
+
 function resizeCanvas() {
   const parent = canvas.parentElement;
   const availableWidth = parent ? parent.clientWidth - 28 : BASE_WIDTH;
@@ -230,8 +259,144 @@ function drawPantographArms(stylus) {
   ctx.restore();
 }
 
-function render() {
+function drawCaveBackground() {
+  const bg = ctx.createRadialGradient(
+    state.geodeCenter.x,
+    state.geodeCenter.y,
+    40,
+    BASE_WIDTH * 0.5,
+    BASE_HEIGHT * 0.5,
+    620
+  );
+  bg.addColorStop(0, "#211542");
+  bg.addColorStop(0.55, "#110c26");
+  bg.addColorStop(1, "#060510");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, BASE_WIDTH, BASE_HEIGHT);
+
+  // Subtle ambient cave light shafts
+  ctx.save();
+  ctx.globalAlpha = 0.07;
+  const shaft = ctx.createLinearGradient(180, 0, 760, BASE_HEIGHT);
+  shaft.addColorStop(0, "#2dd4bf");
+  shaft.addColorStop(0.5, "#a855f7");
+  shaft.addColorStop(1, "transparent");
+  ctx.fillStyle = shaft;
+  ctx.beginPath();
+  ctx.moveTo(140, 0);
+  ctx.lineTo(360, 0);
+  ctx.lineTo(820, BASE_HEIGHT);
+  ctx.lineTo(520, BASE_HEIGHT);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // Top cave rock wall
+  ctx.fillStyle = "#161229";
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(BASE_WIDTH, 0);
+  ctx.lineTo(BASE_WIDTH, 68);
+  ctx.lineTo(890, 46);
+  ctx.lineTo(815, 22);
+  ctx.lineTo(720, 38);
+  ctx.lineTo(630, 18);
+  ctx.lineTo(510, 34);
+  ctx.lineTo(410, 16);
+  ctx.lineTo(300, 32);
+  ctx.lineTo(195, 20);
+  ctx.lineTo(105, 48);
+  ctx.lineTo(0, 72);
+  ctx.closePath();
+  ctx.fill();
+
+  // Bottom cave rock wall
+  ctx.beginPath();
+  ctx.moveTo(0, BASE_HEIGHT);
+  ctx.lineTo(0, BASE_HEIGHT - 74);
+  ctx.lineTo(95, BASE_HEIGHT - 44);
+  ctx.lineTo(185, BASE_HEIGHT - 22);
+  ctx.lineTo(290, BASE_HEIGHT - 38);
+  ctx.lineTo(420, BASE_HEIGHT - 18);
+  ctx.lineTo(540, BASE_HEIGHT - 36);
+  ctx.lineTo(670, BASE_HEIGHT - 20);
+  ctx.lineTo(790, BASE_HEIGHT - 40);
+  ctx.lineTo(885, BASE_HEIGHT - 54);
+  ctx.lineTo(BASE_WIDTH, BASE_HEIGHT - 72);
+  ctx.lineTo(BASE_WIDTH, BASE_HEIGHT);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawCrystalCluster(c, time) {
+  const pulse = 0.78 + Math.sin(time * 0.002 + c.x * 0.05) * 0.22;
+  ctx.save();
+  ctx.translate(c.x, c.y);
+  ctx.rotate(c.angle);
+
+  ctx.shadowColor = c.glow;
+  ctx.shadowBlur = 18 * pulse;
+
+  const isBottom = c.y > BASE_HEIGHT / 2;
+  const dir = isBottom ? -1 : 1;
+  const h = c.h;
+  const w = c.w;
+
+  // Main faceted crystal body
+  const grad = ctx.createLinearGradient(-w / 2, 0, w / 2, dir * h);
+  grad.addColorStop(0, c.color);
+  grad.addColorStop(0.7, c.glow);
+  grad.addColorStop(1, "#ffffff");
+
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(-w * 0.5, 0);
+  ctx.lineTo(-w * 0.35, dir * h * 0.72);
+  ctx.lineTo(0, dir * h);
+  ctx.lineTo(w * 0.35, dir * h * 0.72);
+  ctx.lineTo(w * 0.5, 0);
+  ctx.closePath();
+  ctx.fill();
+
+  // Inner facet highlight
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = "rgba(255, 255, 255, 0.28)";
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(0, dir * h);
+  ctx.lineTo(w * 0.35, dir * h * 0.72);
+  ctx.lineTo(w * 0.5, 0);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawFloatingMotes(time) {
+  ctx.save();
+  for (const m of environment.motes) {
+    const x = m.x + Math.sin(time * m.speed + m.phase) * 14;
+    const y = m.y + Math.cos(time * m.speed * 0.9 + m.phase) * 10;
+    const alpha = 0.25 + 0.45 * (0.5 + 0.5 * Math.sin(time * 0.0024 + m.phase));
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = m.color;
+    ctx.shadowColor = m.color;
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.arc(x, y, m.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function render(time = 0) {
   ctx.clearRect(0, 0, BASE_WIDTH, BASE_HEIGHT);
+
+  drawCaveBackground();
+  for (const crystal of environment.crystals) {
+    drawCrystalCluster(crystal, time);
+  }
+  drawFloatingMotes(time);
 
   drawTracerPad();
   drawGeode();
