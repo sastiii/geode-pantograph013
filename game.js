@@ -47,10 +47,13 @@ const player = {
   y: 440,
   vx: 0,
   vy: 0,
-  speed: 220,
+  speed: 240,
+  accel: 12,
+  target: null,
   facing: 1,
   walkPhase: 0,
   isMoving: false,
+  nearPad: false,
   lastTime: 0,
 };
 
@@ -212,18 +215,28 @@ function drawTracerPad() {
   const { x, y } = state.padCenter;
   const r = state.padRadius;
 
+  ctx.save();
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(167, 139, 250, 0.08)";
+  ctx.fillStyle = player.nearPad ? "rgba(45, 212, 191, 0.14)" : "rgba(167, 139, 250, 0.08)";
   ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = "rgba(167, 139, 250, 0.45)";
+  ctx.lineWidth = player.nearPad ? 3 : 2;
+  ctx.strokeStyle = player.nearPad ? "rgba(45, 212, 191, 0.85)" : "rgba(167, 139, 250, 0.45)";
+  if (player.nearPad) {
+    ctx.shadowColor = "#2dd4bf";
+    ctx.shadowBlur = 14;
+  }
   ctx.stroke();
+  ctx.restore();
 
-  ctx.fillStyle = "#b0a9d4";
+  ctx.fillStyle = player.nearPad ? "#5eead4" : "#b0a9d4";
   ctx.font = "13px system-ui, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText("Tracer Pad", x, y + r + 24);
+  ctx.fillText(
+    player.nearPad ? "Tracer Pad (Hold Space or Drag)" : "Tracer Pad",
+    x,
+    y + r + 24
+  );
 }
 
 function drawPantographArms(stylus) {
@@ -415,25 +428,61 @@ function updatePlayer(time) {
   if (keys.has("ArrowDown") || keys.has("KeyS")) dy += 1;
 
   if (dx !== 0 || dy !== 0) {
+    // Keyboard overrides any active mouse move target
+    player.target = null;
     const len = Math.hypot(dx, dy);
     dx /= len;
     dy /= len;
-    player.vx = dx * player.speed;
-    player.vy = dy * player.speed;
-    player.x += player.vx * dt;
-    player.y += player.vy * dt;
-    if (dx !== 0) player.facing = dx > 0 ? 1 : -1;
+  } else if (player.target) {
+    const tx = player.target.x - player.x;
+    const ty = player.target.y - player.y;
+    const dist = Math.hypot(tx, ty);
+    if (dist > 8) {
+      dx = tx / dist;
+      dy = ty / dist;
+    } else {
+      player.target = null;
+    }
+  }
+
+  const desiredVx = dx * player.speed;
+  const desiredVy = dy * player.speed;
+  const blend = Math.min(1, player.accel * dt);
+  player.vx += (desiredVx - player.vx) * blend;
+  player.vy += (desiredVy - player.vy) * blend;
+
+  player.x += player.vx * dt;
+  player.y += player.vy * dt;
+
+  const currentSpeed = Math.hypot(player.vx, player.vy);
+  if (currentSpeed > 12) {
+    if (Math.abs(player.vx) > 6) player.facing = player.vx > 0 ? 1 : -1;
     player.isMoving = true;
-    player.walkPhase += dt * 11;
+    player.walkPhase += dt * (7 + (currentSpeed / player.speed) * 6);
   } else {
-    player.vx = 0;
-    player.vy = 0;
     player.isMoving = false;
   }
 
   // Keep player inside the open cavern area
   player.x = Math.max(48, Math.min(BASE_WIDTH - 48, player.x));
   player.y = Math.max(105, Math.min(BASE_HEIGHT - 85, player.y));
+
+  // Check proximity to the Tracer Pad for pantograph interaction
+  const padDist = Math.hypot(player.x - state.padCenter.x, player.y - state.padCenter.y);
+  player.nearPad = padDist <= state.padRadius + 48;
+
+  // When player is near the pad or holding Space, link character movement to the pantograph
+  if (player.nearPad && (keys.has("Space") || (player.isMoving && !state.isPointerDown))) {
+    const mapped = clampToPad({ x: player.x, y: player.y });
+    if (keys.has("Space")) {
+      const prevDown = state.isPointerDown;
+      state.isPointerDown = true;
+      updateTracer(mapped);
+      state.isPointerDown = prevDown;
+    } else {
+      state.tracer = mapped;
+    }
+  }
 }
 
 function drawPlayer(time) {
@@ -556,7 +605,7 @@ function bindEvents() {
   window.addEventListener("resize", resizeCanvas);
 
   window.addEventListener("keydown", (event) => {
-    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "KeyW", "KeyA", "KeyS", "KeyD"].includes(event.code)) {
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "KeyW", "KeyA", "KeyS", "KeyD", "Space"].includes(event.code)) {
       keys.add(event.code);
       event.preventDefault();
     }
@@ -564,6 +613,9 @@ function bindEvents() {
 
   window.addEventListener("keyup", (event) => {
     keys.delete(event.code);
+    if (event.code === "Space") {
+      state.lastStylus = null;
+    }
   });
 
   window.addEventListener("blur", () => {
@@ -571,14 +623,25 @@ function bindEvents() {
   });
 
   canvas.addEventListener("pointerdown", (event) => {
-    state.isPointerDown = true;
-    state.lastStylus = null;
-    canvas.setPointerCapture(event.pointerId);
-    updateTracer(getCanvasPoint(event));
+    const pt = getCanvasPoint(event);
+    const padDist = Math.hypot(pt.x - state.padCenter.x, pt.y - state.padCenter.y);
+
+    if (padDist <= state.padRadius + 16) {
+      state.isPointerDown = true;
+      state.lastStylus = null;
+      canvas.setPointerCapture(event.pointerId);
+      updateTracer(pt);
+    } else {
+      // Click outside the Tracer Pad to smoothly walk the player there
+      player.target = pt;
+      statusText.textContent = "Moving explorer...";
+    }
   });
 
   canvas.addEventListener("pointermove", (event) => {
-    updateTracer(getCanvasPoint(event));
+    if (state.isPointerDown) {
+      updateTracer(getCanvasPoint(event));
+    }
   });
 
   canvas.addEventListener("pointerup", () => {
