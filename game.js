@@ -88,8 +88,16 @@ const player = {
   walkPhase: 0,
   isMoving: false,
   nearPad: false,
+  radius: 18,
+  hitFlash: 0,
   lastTime: 0,
 };
+
+const obstacles = [
+  { x: 145, y: 470, r: 24, color: "#f472b6", glow: "#f9a8d4", bump: 0 },
+  { x: 395, y: 155, r: 22, color: "#a855f7", glow: "#d8b4fe", bump: 0 },
+  { x: 435, y: 500, r: 20, color: "#6366f1", glow: "#a5b4fc", bump: 0 },
+];
 
 const environment = {
   crystals: [
@@ -696,6 +704,29 @@ function updatePlayer(time) {
   player.x = Math.max(48, Math.min(BASE_WIDTH - 48, player.x));
   player.y = Math.max(105, Math.min(BASE_HEIGHT - 85, player.y));
 
+  // Circle-circle collision detection with crystal obstacles
+  if (player.hitFlash > 0) player.hitFlash = Math.max(0, player.hitFlash - dt * 3);
+  for (const obs of obstacles) {
+    if (obs.bump > 0) obs.bump = Math.max(0, obs.bump - dt * 3);
+    const ox = player.x - obs.x;
+    const oy = player.y - obs.y;
+    const dist = Math.hypot(ox, oy);
+    const minDist = player.radius + obs.r;
+    if (dist < minDist) {
+      const nx = dist > 0.001 ? ox / dist : 1;
+      const ny = dist > 0.001 ? oy / dist : 0;
+      const overlap = minDist - dist;
+      player.x += nx * overlap;
+      player.y += ny * overlap;
+      player.vx *= 0.4;
+      player.vy *= 0.4;
+      player.target = null;
+      player.hitFlash = 1;
+      obs.bump = 1;
+      statusText.textContent = "Crystal obstacle collision!";
+    }
+  }
+
   // Check proximity to the Tracer Pad for pantograph interaction
   const padDist = Math.hypot(player.x - state.padCenter.x, player.y - state.padCenter.y);
   player.nearPad = padDist <= state.padRadius + 48;
@@ -811,6 +842,40 @@ function drawPlayer(time) {
   ctx.restore();
 }
 
+function drawObstacles(time) {
+  for (const obs of obstacles) {
+    const pulse = 1 + obs.bump * 0.14 + Math.sin(time * 0.003 + obs.x) * 0.03;
+    ctx.save();
+    ctx.translate(obs.x, obs.y);
+    ctx.scale(pulse, pulse);
+
+    ctx.shadowColor = obs.bump > 0 ? "#ffffff" : obs.glow;
+    ctx.shadowBlur = obs.bump > 0 ? 24 : 14;
+
+    // Faceted crystal cluster obstacle (hexagon)
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (Math.PI / 3) * i - Math.PI / 6;
+      const px = Math.cos(a) * obs.r;
+      const py = Math.sin(a) * obs.r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+
+    const grad = ctx.createRadialGradient(-obs.r * 0.25, -obs.r * 0.25, 2, 0, 0, obs.r);
+    grad.addColorStop(0, "#ffffff");
+    grad.addColorStop(0.45, obs.glow);
+    grad.addColorStop(1, obs.color);
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = obs.bump > 0 ? "#5eead4" : "rgba(255,255,255,0.45)";
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
 function render(time = 0) {
   updatePlayer(time);
   ctx.clearRect(0, 0, BASE_WIDTH, BASE_HEIGHT);
@@ -821,6 +886,7 @@ function render(time = 0) {
   }
   drawFloatingMotes(time);
 
+  drawObstacles(time);
   drawTracerPad();
   drawGeode();
   const stylus = getOutputStylus(state.tracer);
