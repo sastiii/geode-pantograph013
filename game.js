@@ -17,6 +17,8 @@ const levelsBtn = document.getElementById("levels-btn");
 const instructionsPanel = document.getElementById("instructions-panel");
 const levelsPanel = document.getElementById("levels-panel");
 const levelButtons = document.querySelectorAll(".level-btn");
+const levelCompleteOverlay = document.getElementById("level-complete-overlay");
+const nextLevelBtn = document.getElementById("next-level-btn");
 
 const BASE_WIDTH = 960;
 const BASE_HEIGHT = 580;
@@ -245,6 +247,9 @@ function updateTracer(rawPoint) {
         state.patternCompleted = true;
         scoreText.textContent = `${pattern.name}: 100% Complete!`;
         statusText.textContent = `Awesome! You accurately traced ${pattern.name}!`;
+        if (state.activeBlueprint === 0 && levelCompleteOverlay) {
+          levelCompleteOverlay.classList.remove("hidden");
+        }
       } else if (!state.patternCompleted) {
         scoreText.textContent = `Accuracy: ${pct}% (${hit}/${total} pts) · Segments: ${state.segments.length}`;
         statusText.textContent =
@@ -1230,6 +1235,24 @@ function bindEvents() {
       statusText.textContent = `Selected ${btn.dataset.label} — ${blueprints[state.activeBlueprint].name}`;
     });
   });
+
+  if (nextLevelBtn && levelCompleteOverlay) {
+    nextLevelBtn.addEventListener("click", () => {
+      levelCompleteOverlay.classList.add("hidden");
+      state.activeBlueprint = 1;
+      state.scale = 1.8;
+      scaleSlider.value = "1.8";
+      scaleValue.textContent = "1.8x";
+      state.segments = [];
+      state.carvedPoints = [];
+      state.lastStylus = null;
+      state.matchedVertices.clear();
+      state.patternCompleted = false;
+      levelButtons.forEach((b, i) => b.classList.toggle("active", i === 1));
+      scoreText.textContent = "Crystals traced: 0";
+      statusText.textContent = "Level 2: Amethyst Hexagon unlocked!";
+    });
+  }
 }
 
 function initScene() {

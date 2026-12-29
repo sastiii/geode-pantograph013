@@ -304,6 +304,38 @@ body {
   box-shadow: 0 0 14px var(--teal-glow);
 }
 
+.reward-badge {
+  background: linear-gradient(135deg, #2dd4bf, #a855f7, #f472b6);
+  box-shadow: 0 0 30px rgba(45, 212, 191, 0.65);
+}
+
+.reward-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.reward-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 10px;
+  background: rgba(12, 10, 28, 0.72);
+  border: 1px solid rgba(45, 212, 191, 0.35);
+  border-radius: 12px;
+}
+
+.reward-item strong {
+  font-size: 1.15rem;
+  color: var(--teal);
+}
+
+.reward-item span {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
 #game-canvas {
   display: block;
   width: 100%;
