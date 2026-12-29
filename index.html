@@ -26,6 +26,34 @@
 
     <main class="stage">
       <canvas id="game-canvas" width="960" height="580" aria-label="Geode Pantograph Game Canvas"></canvas>
+
+      <div id="start-screen" class="start-screen" role="dialog" aria-labelledby="start-title">
+        <div class="start-card">
+          <div class="gem-badge" aria-hidden="true">◆</div>
+          <h2 id="start-title">Geode Pantograph</h2>
+          <p class="start-tagline">Trace luminous facets &amp; awaken the crystal core</p>
+
+          <div class="start-actions">
+            <button id="play-btn" type="button" class="btn primary start-btn">Play</button>
+            <button id="instructions-btn" type="button" class="btn start-btn">Instructions</button>
+            <button id="levels-btn" type="button" class="btn start-btn">Level Selection</button>
+          </div>
+
+          <div id="instructions-panel" class="sub-panel hidden">
+            <h3>How to Play</h3>
+            <p>Drag inside the left <strong>Tracer Pad</strong> to move the pantograph linkage and carve glowing crystal lines inside the geode. Adjust the <strong>Scale</strong> slider to magnify your strokes.</p>
+          </div>
+
+          <div id="levels-panel" class="sub-panel hidden">
+            <h3>Select a Geode Level</h3>
+            <div class="level-grid">
+              <button type="button" class="level-btn active" data-scale="1.5" data-label="Level 1: Quartz">1 · Quartz</button>
+              <button type="button" class="level-btn" data-scale="1.8" data-label="Level 2: Amethyst">2 · Amethyst</button>
+              <button type="button" class="level-btn" data-scale="2.2" data-label="Level 3: Obsidian">3 · Obsidian</button>
+            </div>
+          </div>
+        </div>
+      </div>
     </main>
 
     <footer class="status-bar">

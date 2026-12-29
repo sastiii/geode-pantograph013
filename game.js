@@ -8,6 +8,14 @@ const clearBtn = document.getElementById("clear-btn");
 const statusText = document.getElementById("status-text");
 const scoreText = document.getElementById("score-text");
 
+const startScreen = document.getElementById("start-screen");
+const playBtn = document.getElementById("play-btn");
+const instructionsBtn = document.getElementById("instructions-btn");
+const levelsBtn = document.getElementById("levels-btn");
+const instructionsPanel = document.getElementById("instructions-panel");
+const levelsPanel = document.getElementById("levels-panel");
+const levelButtons = document.querySelectorAll(".level-btn");
+
 const BASE_WIDTH = 960;
 const BASE_HEIGHT = 580;
 
@@ -276,6 +284,39 @@ function bindEvents() {
     state.lastStylus = null;
     scoreText.textContent = "Crystals traced: 0";
     statusText.textContent = "Geode cleared";
+  });
+
+  if (playBtn && startScreen) {
+    playBtn.addEventListener("click", () => {
+      startScreen.classList.add("hidden");
+      statusText.textContent = "Game started — drag on the left Tracer Pad";
+    });
+  }
+
+  if (instructionsBtn && instructionsPanel && levelsPanel) {
+    instructionsBtn.addEventListener("click", () => {
+      levelsPanel.classList.add("hidden");
+      instructionsPanel.classList.toggle("hidden");
+    });
+  }
+
+  if (levelsBtn && levelsPanel && instructionsPanel) {
+    levelsBtn.addEventListener("click", () => {
+      instructionsPanel.classList.add("hidden");
+      levelsPanel.classList.toggle("hidden");
+    });
+  }
+
+  levelButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      levelButtons.forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      const newScale = Number(btn.dataset.scale);
+      state.scale = newScale;
+      scaleSlider.value = String(newScale);
+      scaleValue.textContent = `${newScale.toFixed(1)}x`;
+      statusText.textContent = `Selected ${btn.dataset.label}`;
+    });
   });
 }
 

@@ -159,6 +159,7 @@ body {
 
 .stage {
   position: relative;
+  overflow: hidden;
   background: linear-gradient(145deg, rgba(28, 22, 58, 0.85), rgba(14, 11, 30, 0.92));
   border: 1px solid rgba(168, 85, 247, 0.38);
   border-radius: 18px;
@@ -167,6 +168,140 @@ body {
     inset 0 1px 0 rgba(255, 255, 255, 0.12),
     0 20px 50px rgba(0, 0, 0, 0.55),
     0 0 40px rgba(124, 58, 237, 0.12);
+}
+
+.start-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background:
+    radial-gradient(circle at 50% 35%, rgba(168, 85, 247, 0.28) 0%, rgba(10, 7, 24, 0.82) 60%),
+    rgba(7, 6, 17, 0.72);
+  backdrop-filter: blur(8px);
+  transition: opacity 0.25s ease, visibility 0.25s ease;
+}
+
+.start-screen.hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.start-card {
+  width: min(440px, 100%);
+  text-align: center;
+  background: linear-gradient(160deg, rgba(32, 24, 68, 0.9), rgba(14, 11, 30, 0.94));
+  border: 1px solid rgba(196, 181, 253, 0.38);
+  border-radius: 20px;
+  padding: 28px 24px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 24px 60px rgba(0, 0, 0, 0.6),
+    0 0 45px rgba(168, 85, 247, 0.25);
+}
+
+.gem-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 10px;
+  font-size: 1.8rem;
+  color: #f5d0fe;
+  background: linear-gradient(135deg, var(--sapphire), var(--amethyst), var(--teal));
+  border-radius: 14px;
+  transform: rotate(45deg);
+  box-shadow: 0 0 28px rgba(168, 85, 247, 0.6);
+}
+
+.start-card h2 {
+  margin: 10px 0 6px;
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  background: linear-gradient(95deg, #f5f3ff, var(--amethyst-light), var(--teal));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.start-tagline {
+  margin: 0 0 20px;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.start-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.start-btn {
+  width: 100%;
+  padding: 11px 18px;
+  font-size: 0.95rem;
+}
+
+.sub-panel {
+  margin-top: 16px;
+  padding: 14px;
+  text-align: left;
+  background: rgba(10, 8, 24, 0.72);
+  border: 1px solid rgba(167, 139, 250, 0.25);
+  border-radius: 12px;
+}
+
+.sub-panel.hidden {
+  display: none;
+}
+
+.sub-panel h3 {
+  margin: 0 0 8px;
+  font-size: 0.9rem;
+  color: var(--teal);
+}
+
+.sub-panel p {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.level-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.level-btn {
+  appearance: none;
+  border: 1px solid rgba(167, 139, 250, 0.35);
+  background: rgba(38, 28, 72, 0.7);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 8px 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+}
+
+.level-btn:hover {
+  border-color: var(--teal);
+  transform: translateY(-1px);
+}
+
+.level-btn.active {
+  border-color: var(--teal);
+  background: linear-gradient(135deg, rgba(124, 58, 237, 0.85), rgba(45, 212, 191, 0.55));
+  box-shadow: 0 0 14px var(--teal-glow);
 }
 
 #game-canvas {
