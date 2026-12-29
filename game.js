@@ -68,10 +68,10 @@ const blueprints = [
     }),
   },
   {
-    name: "Obsidian Star",
-    points: Array.from({ length: 10 }, (_, i) => {
-      const a = (Math.PI / 5) * i - Math.PI / 2;
-      const r = i % 2 === 0 ? 0.8 : 0.36;
+    name: "Obsidian Rosette",
+    points: Array.from({ length: 12 }, (_, i) => {
+      const a = (Math.PI / 6) * i - Math.PI / 2;
+      const r = i % 2 === 0 ? 0.84 : 0.42;
       return { x: Math.cos(a) * r, y: Math.sin(a) * r };
     }),
   },
@@ -336,7 +336,7 @@ function drawBlueprintShape(center, radius, pattern, strokeStyle, lineWidth, fil
 
 function drawGeode() {
   const { x, y } = state.geodeCenter;
-  const r = state.geodeRadius;
+  const r = state.activeBlueprint === 2 ? state.geodeRadius + 24 : state.geodeRadius;
 
   // Outer stone shell
   ctx.beginPath();
@@ -582,6 +582,26 @@ function drawPantographArms(stylus) {
   drawQuartzBar(pivotHub, upperJoint, "#e879f9");
   drawQuartzBar(pivotHub, lowerJoint, "#818cf8");
   drawQuartzBar(pivotHub, stylus, "#2dd4bf");
+
+  // Level 3: Extra harmonic stabilizer nodes for the complex multi-node pantograph
+  if (state.activeBlueprint === 2) {
+    const crownNode = {
+      x: (upperJoint.x + stylus.x) * 0.5,
+      y: upperJoint.y - 26,
+    };
+    const keelNode = {
+      x: (lowerJoint.x + stylus.x) * 0.5,
+      y: lowerJoint.y + 24,
+    };
+    drawQuartzBar(upperJoint, crownNode, "#f0abfc");
+    drawQuartzBar(crownNode, stylus, "#5eead4");
+    drawQuartzBar(crownNode, pivotHub, "#c084fc");
+    drawQuartzBar(lowerJoint, keelNode, "#818cf8");
+    drawQuartzBar(keelNode, stylus, "#2dd4bf");
+    drawQuartzBar(keelNode, pivotHub, "#f472b6");
+    drawFacetNode(crownNode, 7, "#f0abfc", "#ffffff", "Crown");
+    drawFacetNode(keelNode, 7, "#38bdf8", "#ffffff", "Keel");
+  }
 
   // Linked diamond nodes
   drawFacetNode(anchor, 10, "#94a3b8", "#f8fafc", "Anchor");
