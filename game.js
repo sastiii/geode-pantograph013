@@ -20,6 +20,12 @@ const levelsPanel = document.getElementById("levels-panel");
 const levelButtons = document.querySelectorAll(".level-btn");
 const levelCompleteOverlay = document.getElementById("level-complete-overlay");
 const nextLevelBtn = document.getElementById("next-level-btn");
+const replayLevelBtn = document.getElementById("replay-level-btn");
+const restartGameBtn = document.getElementById("restart-game-btn");
+const loseOverlay = document.getElementById("lose-overlay");
+const loseTagline = document.getElementById("lose-tagline");
+const retryLevelBtn = document.getElementById("retry-level-btn");
+const loseRestartBtn = document.getElementById("lose-restart-btn");
 const hudLevel = document.getElementById("hud-level");
 const hudScore = document.getElementById("hud-score");
 const hudProgressFill = document.getElementById("hud-progress-fill");
@@ -60,6 +66,9 @@ const state = {
   level3Unlocked: false,
   level3Stage: 0,
   score: 0,
+  lives: 3,
+  gameOver: false,
+  hitCooldown: 0,
 };
 
 const level3Patterns = [
@@ -955,6 +964,7 @@ function updatePlayer(time) {
   player.y = Math.max(105, Math.min(BASE_HEIGHT - 85, player.y));
 
   // Circle-circle collision detection with crystal obstacles
+  if (state.hitCooldown > 0) state.hitCooldown = Math.max(0, state.hitCooldown - dt);
   if (player.hitFlash > 0) player.hitFlash = Math.max(0, player.hitFlash - dt * 3);
   for (const obs of obstacles) {
     if (obs.bump > 0) obs.bump = Math.max(0, obs.bump - dt * 3);
@@ -974,7 +984,14 @@ function updatePlayer(time) {
       player.hitFlash = 1;
       obs.bump = 1;
       sound.playBump();
-      statusText.textContent = "Crystal obstacle collision!";
+      if (state.hitCooldown <= 0 && !state.gameOver) {
+        state.lives = Math.max(0, state.lives - 1);
+        state.hitCooldown = 1.2;
+        if (state.lives === 0) triggerLose();
+        else statusText.textContent = `Crystal obstacle collision! Lives left: ${state.lives}`;
+      } else {
+        statusText.textContent = "Crystal obstacle collision!";
+      }
     }
   }
 
@@ -1524,6 +1541,27 @@ function bindEvents() {
     });
   });
 
+  if (replayLevelBtn) {
+    replayLevelBtn.addEventListener("click", () => resetLevel(state.activeBlueprint));
+  }
+  if (retryLevelBtn) {
+    retryLevelBtn.addEventListener("click", () => resetLevel(state.activeBlueprint));
+  }
+  if (restartGameBtn) {
+    restartGameBtn.addEventListener("click", () => {
+      state.score = 0;
+      state.level3Stage = 0;
+      resetLevel(0);
+    });
+  }
+  if (loseRestartBtn) {
+    loseRestartBtn.addEventListener("click", () => {
+      state.score = 0;
+      state.level3Stage = 0;
+      resetLevel(0);
+    });
+  }
+
   if (nextLevelBtn && levelCompleteOverlay) {
     nextLevelBtn.addEventListener("click", () => {
       levelCompleteOverlay.classList.add("hidden");
@@ -1546,6 +1584,42 @@ function bindEvents() {
           : "Level 3: Obsidian Star unlocked!";
     });
   }
+}
+
+function resetLevel(levelIndex) {
+  const scales = [1.5, 1.8, 2.2];
+  state.activeBlueprint = levelIndex;
+  state.scale = scales[levelIndex] || 1.5;
+  state.segments = [];
+  state.carvedPoints = [];
+  state.lastStylus = null;
+  state.matchedVertices.clear();
+  state.patternCompleted = false;
+  state.lives = 3;
+  state.gameOver = false;
+  state.hitCooldown = 0;
+  player.x = 430;
+  player.y = 440;
+  player.vx = 0;
+  player.vy = 0;
+  player.target = null;
+  scaleSlider.value = String(state.scale);
+  scaleValue.textContent = `${state.scale.toFixed(1)}x`;
+  levelButtons.forEach((b, i) => b.classList.toggle("active", i === levelIndex));
+  if (levelCompleteOverlay) levelCompleteOverlay.classList.add("hidden");
+  if (loseOverlay) loseOverlay.classList.add("hidden");
+  statusText.textContent = `Level ${levelIndex + 1} started — 3 crystal lives remaining`;
+}
+
+function triggerLose() {
+  if (state.gameOver) return;
+  state.gameOver = true;
+  sound.playBump();
+  if (loseTagline) {
+    loseTagline.textContent = `You lost all crystal integrity on Level ${state.activeBlueprint + 1}. Score: ${state.score}`;
+  }
+  if (loseOverlay) loseOverlay.classList.remove("hidden");
+  statusText.textContent = `Level ${state.activeBlueprint + 1} failed — replay or restart!`;
 }
 
 function initScene() {

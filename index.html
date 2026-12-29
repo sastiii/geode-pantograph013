@@ -91,7 +91,23 @@
             <div class="reward-item"><strong>+150</strong><span>Crystal Shards</span></div>
             <div class="reward-item"><strong>★</strong><span>Quartz Apprentice</span></div>
           </div>
-          <button id="next-level-btn" type="button" class="btn primary start-btn">Continue to Level 2</button>
+          <div class="start-actions">
+            <button id="next-level-btn" type="button" class="btn primary start-btn">Continue to Level 2</button>
+            <button id="replay-level-btn" type="button" class="btn start-btn">Replay Level</button>
+            <button id="restart-game-btn" type="button" class="btn start-btn">Restart Game</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="lose-overlay" class="start-screen hidden" role="dialog" aria-labelledby="lose-title">
+        <div class="start-card">
+          <div class="gem-badge lose-badge" aria-hidden="true">✕</div>
+          <h2 id="lose-title">Crystal Shattered!</h2>
+          <p id="lose-tagline" class="start-tagline">You ran out of crystal integrity in this level</p>
+          <div class="start-actions">
+            <button id="retry-level-btn" type="button" class="btn primary start-btn">Replay Level</button>
+            <button id="lose-restart-btn" type="button" class="btn start-btn">Restart Game</button>
+          </div>
         </div>
       </div>
     </main>
