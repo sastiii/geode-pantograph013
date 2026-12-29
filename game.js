@@ -19,6 +19,15 @@ const levelsPanel = document.getElementById("levels-panel");
 const levelButtons = document.querySelectorAll(".level-btn");
 const levelCompleteOverlay = document.getElementById("level-complete-overlay");
 const nextLevelBtn = document.getElementById("next-level-btn");
+const hudLevel = document.getElementById("hud-level");
+const hudScore = document.getElementById("hud-score");
+const hudProgressFill = document.getElementById("hud-progress-fill");
+const hudProgressText = document.getElementById("hud-progress-text");
+const barrierPills = [
+  document.getElementById("barrier-red"),
+  document.getElementById("barrier-amber"),
+  document.getElementById("barrier-cyan"),
+];
 
 const BASE_WIDTH = 960;
 const BASE_HEIGHT = 580;
@@ -1251,8 +1260,28 @@ function drawBarriers(time) {
   }
 }
 
+function updateHud() {
+  const levelNames = ["1 · Quartz", "2 · Amethyst", "3 · Obsidian"];
+  if (hudLevel) hudLevel.textContent = levelNames[state.activeBlueprint] || "1 · Quartz";
+  if (hudScore) hudScore.textContent = String(state.score);
+
+  const pattern = blueprints[state.activeBlueprint] || blueprints[0];
+  const pct = Math.round((state.matchedVertices.size / Math.max(1, pattern.points.length)) * 100);
+  if (hudProgressFill) hudProgressFill.style.width = `${pct}%`;
+  if (hudProgressText) hudProgressText.textContent = `${pct}%`;
+
+  barriers.forEach((b, i) => {
+    const pill = barrierPills[i];
+    if (!pill) return;
+    pill.classList.toggle("active", b.state === "active");
+    pill.classList.toggle("warning", b.state === "warning");
+    pill.textContent = `${b.label} ${b.state.toUpperCase()}`;
+  });
+}
+
 function render(time = 0) {
   updatePlayer(time);
+  updateHud();
   ctx.clearRect(0, 0, BASE_WIDTH, BASE_HEIGHT);
 
   drawCaveBackground();

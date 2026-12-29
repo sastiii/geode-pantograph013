@@ -29,6 +29,27 @@
       </div>
     </header>
 
+    <section class="telemetry-hud" aria-label="Game Status HUD">
+      <div class="hud-stat">
+        <span class="hud-label">Level</span>
+        <strong id="hud-level">1 · Quartz</strong>
+      </div>
+      <div class="hud-stat">
+        <span class="hud-label">Score</span>
+        <strong id="hud-score">0</strong>
+      </div>
+      <div class="hud-stat hud-progress-wrap">
+        <span class="hud-label">Progress</span>
+        <div class="progress-bar"><div id="hud-progress-fill" class="progress-fill"></div></div>
+        <strong id="hud-progress-text">0%</strong>
+      </div>
+      <div class="hud-barriers" aria-label="Barrier Status">
+        <span id="barrier-red" class="barrier-pill red">RED</span>
+        <span id="barrier-amber" class="barrier-pill amber">AMBER</span>
+        <span id="barrier-cyan" class="barrier-pill cyan">CYAN</span>
+      </div>
+    </section>
+
     <main class="stage">
       <canvas id="game-canvas" width="960" height="580" aria-label="Geode Pantograph Game Canvas"></canvas>
 
