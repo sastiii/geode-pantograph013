@@ -29,6 +29,7 @@ const state = {
   scale: Number(scaleSlider.value),
   drawing: true,
   isPointerDown: false,
+  draggingAnchor: false,
   anchor: { x: 90, y: 290 },
   tracer: { x: 260, y: 290 },
   padCenter: { x: 260, y: 290 },
@@ -239,51 +240,113 @@ function drawTracerPad() {
   );
 }
 
+function drawQuartzBar(p1, p2, highlight = "#e9d5ff") {
+  ctx.save();
+  // Soft outer glow
+  ctx.strokeStyle = "rgba(168, 85, 247, 0.35)";
+  ctx.lineWidth = 10;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(p1.x, p1.y);
+  ctx.lineTo(p2.x, p2.y);
+  ctx.stroke();
+
+  // Translucent quartz rod body
+  const grad = ctx.createLinearGradient(p1.x, p1.y, p2.x, p2.y);
+  grad.addColorStop(0, "rgba(243, 232, 255, 0.9)");
+  grad.addColorStop(0.5, highlight);
+  grad.addColorStop(1, "rgba(94, 234, 212, 0.85)");
+  ctx.strokeStyle = grad;
+  ctx.lineWidth = 4.5;
+  ctx.beginPath();
+  ctx.moveTo(p1.x, p1.y);
+  ctx.lineTo(p2.x, p2.y);
+  ctx.stroke();
+
+  // Inner crystalline glint
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.7)";
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(p1.x, p1.y);
+  ctx.lineTo(p2.x, p2.y);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawFacetNode(pt, radius, fill, stroke, label) {
+  ctx.save();
+  ctx.translate(pt.x, pt.y);
+  ctx.shadowColor = fill;
+  ctx.shadowBlur = 14;
+
+  // Diamond-cut quartz node
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, -radius);
+  ctx.lineTo(radius, 0);
+  ctx.lineTo(0, radius);
+  ctx.lineTo(-radius, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+  ctx.beginPath();
+  ctx.moveTo(0, -radius * 0.55);
+  ctx.lineTo(radius * 0.55, 0);
+  ctx.lineTo(0, radius * 0.15);
+  ctx.lineTo(-radius * 0.55, 0);
+  ctx.closePath();
+  ctx.fill();
+
+  if (label) {
+    ctx.fillStyle = "#e9d5ff";
+    ctx.font = "11px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(label, 0, radius + 14);
+  }
+  ctx.restore();
+}
+
 function drawPantographArms(stylus) {
   const anchor = state.anchor;
   const tracer = state.tracer;
 
-  const elbow = {
-    x: (anchor.x + stylus.x) * 0.5,
-    y: Math.min(anchor.y, stylus.y) - 95,
+  // True 4-bar parallelogram style linkage nodes
+  const midX = (anchor.x + stylus.x) * 0.5;
+  const midY = (anchor.y + stylus.y) * 0.5;
+  const upperJoint = {
+    x: midX - (tracer.y - anchor.y) * 0.18,
+    y: Math.min(anchor.y, stylus.y) - 92,
+  };
+  const lowerJoint = {
+    x: tracer.x + (stylus.x - anchor.x) * 0.22,
+    y: Math.max(anchor.y, tracer.y) + 78,
   };
 
-  ctx.save();
-  ctx.lineWidth = 6;
-  ctx.lineCap = "round";
-  ctx.strokeStyle = "rgba(226, 232, 255, 0.65)";
+  // Connecting quartz facet rods
+  drawQuartzBar(anchor, upperJoint, "#d8b4fe");
+  drawQuartzBar(upperJoint, stylus, "#99f6e4");
+  drawQuartzBar(anchor, tracer, "#c4b5fd");
+  drawQuartzBar(tracer, upperJoint, "#f5d0fe");
+  drawQuartzBar(tracer, lowerJoint, "#a5b4fc");
+  drawQuartzBar(lowerJoint, stylus, "#5eead4");
 
-  ctx.beginPath();
-  ctx.moveTo(anchor.x, anchor.y);
-  ctx.lineTo(elbow.x, elbow.y);
-  ctx.lineTo(stylus.x, stylus.y);
-  ctx.moveTo(anchor.x, anchor.y);
-  ctx.lineTo(tracer.x, tracer.y);
-  ctx.lineTo(stylus.x, stylus.y);
-  ctx.stroke();
-
-  for (const pt of [anchor, elbow]) {
-    ctx.beginPath();
-    ctx.arc(pt.x, pt.y, 7, 0, Math.PI * 2);
-    ctx.fillStyle = "#94a3b8";
-    ctx.fill();
-  }
-
-  ctx.beginPath();
-  ctx.arc(tracer.x, tracer.y, 9, 0, Math.PI * 2);
-  ctx.fillStyle = "#a78bfa";
-  ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = "#ffffff";
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.arc(stylus.x, stylus.y, 7, 0, Math.PI * 2);
-  ctx.fillStyle = state.drawing ? "#2dd4bf" : "#f59e0b";
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.restore();
+  // Linked diamond nodes
+  drawFacetNode(anchor, 10, "#94a3b8", "#f8fafc", "Anchor");
+  drawFacetNode(upperJoint, 8, "#c084fc", "#f5d0fe");
+  drawFacetNode(lowerJoint, 8, "#818cf8", "#e0e7ff");
+  drawFacetNode(tracer, 11, "#a855f7", "#ffffff", "Tracer");
+  drawFacetNode(
+    stylus,
+    9,
+    state.drawing ? "#2dd4bf" : "#f59e0b",
+    "#ffffff",
+    "Stylus"
+  );
 }
 
 function drawCaveBackground() {
@@ -624,9 +687,14 @@ function bindEvents() {
 
   canvas.addEventListener("pointerdown", (event) => {
     const pt = getCanvasPoint(event);
+    const anchorDist = Math.hypot(pt.x - state.anchor.x, pt.y - state.anchor.y);
     const padDist = Math.hypot(pt.x - state.padCenter.x, pt.y - state.padCenter.y);
 
-    if (padDist <= state.padRadius + 16) {
+    if (anchorDist <= 18) {
+      state.draggingAnchor = true;
+      canvas.setPointerCapture(event.pointerId);
+      statusText.textContent = "Repositioning pantograph anchor...";
+    } else if (padDist <= state.padRadius + 16) {
       state.isPointerDown = true;
       state.lastStylus = null;
       canvas.setPointerCapture(event.pointerId);
@@ -639,19 +707,25 @@ function bindEvents() {
   });
 
   canvas.addEventListener("pointermove", (event) => {
-    if (state.isPointerDown) {
-      updateTracer(getCanvasPoint(event));
+    const pt = getCanvasPoint(event);
+    if (state.draggingAnchor) {
+      state.anchor.x = Math.max(40, Math.min(260, pt.x));
+      state.anchor.y = Math.max(110, Math.min(BASE_HEIGHT - 110, pt.y));
+    } else if (state.isPointerDown) {
+      updateTracer(pt);
     }
   });
 
   canvas.addEventListener("pointerup", () => {
     state.isPointerDown = false;
+    state.draggingAnchor = false;
     state.lastStylus = null;
-    statusText.textContent = "Ready — drag or move cursor on the left pad";
+    statusText.textContent = "Ready — drag the Tracer Pad or Anchor node";
   });
 
   canvas.addEventListener("pointercancel", () => {
     state.isPointerDown = false;
+    state.draggingAnchor = false;
     state.lastStylus = null;
   });
 
