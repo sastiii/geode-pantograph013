@@ -7,6 +7,7 @@ const blueprintSlider = document.getElementById("blueprint-slider");
 const blueprintValue = document.getElementById("blueprint-value");
 const toggleTraceBtn = document.getElementById("toggle-trace-btn");
 const clearBtn = document.getElementById("clear-btn");
+const soundBtn = document.getElementById("sound-btn");
 const statusText = document.getElementById("status-text");
 const scoreText = document.getElementById("score-text");
 
@@ -185,6 +186,74 @@ const environment = {
   })),
 };
 
+const sound = {
+  ctx: null,
+  enabled: false,
+  musicTimer: null,
+  step: 0,
+  notes: [261.63, 329.63, 392.0, 523.25, 392.0, 329.63],
+  init() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) this.ctx = new AudioCtx();
+    }
+    if (this.ctx && this.ctx.state === "suspended") {
+      this.ctx.resume();
+    }
+  },
+  playTone(freq, duration = 0.25, type = "sine", volume = 0.08) {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration);
+  },
+  playSnap() {
+    this.playTone(660 + Math.random() * 140, 0.22, "triangle", 0.09);
+  },
+  playBump() {
+    this.playTone(170, 0.16, "sawtooth", 0.05);
+  },
+  playComplete() {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      setTimeout(() => this.playTone(f, 0.35, "sine", 0.1), i * 110);
+    });
+  },
+  startMusic() {
+    if (this.musicTimer) return;
+    this.musicTimer = setInterval(() => {
+      if (!this.enabled) return;
+      const freq = this.notes[this.step % this.notes.length];
+      this.playTone(freq, 0.9, "sine", 0.025);
+      this.step += 1;
+    }, 950);
+  },
+  stopMusic() {
+    if (this.musicTimer) {
+      clearInterval(this.musicTimer);
+      this.musicTimer = null;
+    }
+  },
+  toggle() {
+    this.enabled = !this.enabled;
+    if (this.enabled) {
+      this.init();
+      this.startMusic();
+      this.playSnap();
+    } else {
+      this.stopMusic();
+    }
+    return this.enabled;
+  },
+};
+
 function resizeCanvas() {
   const parent = canvas.parentElement;
   const availableWidth = parent ? parent.clientWidth - 28 : BASE_WIDTH;
@@ -283,6 +352,7 @@ function updateTracer(rawPoint) {
         state.matchedVertices.add(state.snappedVertex);
         // Award accuracy points for each newly connected blueprint vertex
         state.score += state.activeBlueprint === 2 ? 40 : state.activeBlueprint === 1 ? 30 : 25;
+        sound.playSnap();
       }
 
       const total = pattern.points.length;
@@ -291,6 +361,7 @@ function updateTracer(rawPoint) {
 
       if (hit >= total && !state.patternCompleted) {
         state.patternCompleted = true;
+        sound.playComplete();
         const bonus = state.activeBlueprint === 2 ? 500 : state.activeBlueprint === 1 ? 300 : 150;
         state.score += bonus;
         scoreText.textContent = `Score: ${state.score} · ${pattern.name} Complete! (+${bonus})`;
@@ -902,6 +973,7 @@ function updatePlayer(time) {
       player.target = null;
       player.hitFlash = 1;
       obs.bump = 1;
+      sound.playBump();
       statusText.textContent = "Crystal obstacle collision!";
     }
   }
@@ -1387,6 +1459,15 @@ function bindEvents() {
     toggleTraceBtn.textContent = state.drawing ? "Pause Drawing" : "Resume Drawing";
     statusText.textContent = state.drawing ? "Drawing enabled" : "Drawing paused";
   });
+
+  if (soundBtn) {
+    soundBtn.addEventListener("click", () => {
+      const on = sound.toggle();
+      soundBtn.textContent = on ? "Sound: On" : "Sound: Off";
+      soundBtn.classList.toggle("primary", on);
+      statusText.textContent = on ? "Crystal audio enabled" : "Audio muted";
+    });
+  }
 
   clearBtn.addEventListener("click", () => {
     state.segments = [];
