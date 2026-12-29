@@ -49,6 +49,7 @@ const state = {
   patternCompleted: false,
   level3Unlocked: false,
   level3Stage: 0,
+  score: 0,
 };
 
 const level3Patterns = [
@@ -269,8 +270,10 @@ function updateTracer(rawPoint) {
       state.lastStylus = stylus;
 
       const pattern = blueprints[state.activeBlueprint] || blueprints[0];
-      if (state.snappedVertex >= 0) {
+      if (state.snappedVertex >= 0 && !state.matchedVertices.has(state.snappedVertex)) {
         state.matchedVertices.add(state.snappedVertex);
+        // Award accuracy points for each newly connected blueprint vertex
+        state.score += state.activeBlueprint === 2 ? 40 : state.activeBlueprint === 1 ? 30 : 25;
       }
 
       const total = pattern.points.length;
@@ -279,8 +282,10 @@ function updateTracer(rawPoint) {
 
       if (hit >= total && !state.patternCompleted) {
         state.patternCompleted = true;
-        scoreText.textContent = `${pattern.name}: 100% Complete!`;
-        statusText.textContent = `Awesome! You accurately traced ${pattern.name}!`;
+        const bonus = state.activeBlueprint === 2 ? 500 : state.activeBlueprint === 1 ? 300 : 150;
+        state.score += bonus;
+        scoreText.textContent = `Score: ${state.score} · ${pattern.name} Complete! (+${bonus})`;
+        statusText.textContent = `Awesome! You accurately traced ${pattern.name} for +${bonus} bonus pts!`;
         if (levelCompleteOverlay) {
           const titleEl = document.getElementById("complete-title");
           const taglineEl = levelCompleteOverlay.querySelector(".start-tagline");
@@ -328,7 +333,7 @@ function updateTracer(rawPoint) {
           }
         }
       } else if (!state.patternCompleted) {
-        scoreText.textContent = `Accuracy: ${pct}% (${hit}/${total} pts) · Segments: ${state.segments.length}`;
+        scoreText.textContent = `Score: ${state.score} · Accuracy: ${pct}% (${hit}/${total} pts)`;
         statusText.textContent =
           state.snappedVertex >= 0
             ? `Snapped to blueprint point ${state.snappedVertex + 1}`
