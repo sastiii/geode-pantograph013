@@ -8,6 +8,15 @@ const clearBtn = document.getElementById("clear-btn");
 const statusText = document.getElementById("status-text");
 const scoreText = document.getElementById("score-text");
 
+const BASE_WIDTH = 960;
+const BASE_HEIGHT = 580;
+
+const scene = {
+  width: BASE_WIDTH,
+  height: BASE_HEIGHT,
+  dpr: 1,
+};
+
 const state = {
   scale: Number(scaleSlider.value),
   drawing: true,
@@ -23,13 +32,35 @@ const state = {
   lastStylus: null,
 };
 
+function resizeCanvas() {
+  const parent = canvas.parentElement;
+  const availableWidth = parent ? parent.clientWidth - 28 : BASE_WIDTH;
+  const aspect = BASE_HEIGHT / BASE_WIDTH;
+
+  const displayWidth = Math.max(300, Math.min(availableWidth, 980));
+  const displayHeight = Math.round(displayWidth * aspect);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  scene.width = displayWidth;
+  scene.height = displayHeight;
+  scene.dpr = dpr;
+
+  canvas.style.width = `${displayWidth}px`;
+  canvas.style.height = `${displayHeight}px`;
+  canvas.width = Math.round(displayWidth * dpr);
+  canvas.height = Math.round(displayHeight * dpr);
+
+  // Scale drawing coordinate space so the logical 960x580 scene fits cleanly
+  const scaleX = (displayWidth * dpr) / BASE_WIDTH;
+  const scaleY = (displayHeight * dpr) / BASE_HEIGHT;
+  ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+}
+
 function getCanvasPoint(event) {
   const rect = canvas.getBoundingClientRect();
-  const scaleX = canvas.width / rect.width;
-  const scaleY = canvas.height / rect.height;
   return {
-    x: (event.clientX - rect.left) * scaleX,
-    y: (event.clientY - rect.top) * scaleY,
+    x: ((event.clientX - rect.left) / rect.width) * BASE_WIDTH,
+    y: ((event.clientY - rect.top) / rect.height) * BASE_HEIGHT,
   };
 }
 
@@ -138,7 +169,7 @@ function drawTracerPad() {
   ctx.strokeStyle = "rgba(167, 139, 250, 0.45)";
   ctx.stroke();
 
-  ctx.fillStyle = "#9aa0c7";
+  ctx.fillStyle = "#b0a9d4";
   ctx.font = "13px system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.fillText("Tracer Pad", x, y + r + 24);
@@ -148,7 +179,6 @@ function drawPantographArms(stylus) {
   const anchor = state.anchor;
   const tracer = state.tracer;
 
-  // Simple visual linkage connecting anchor, tracer, and output stylus
   const elbow = {
     x: (anchor.x + stylus.x) * 0.5,
     y: Math.min(anchor.y, stylus.y) - 95,
@@ -168,7 +198,6 @@ function drawPantographArms(stylus) {
   ctx.lineTo(stylus.x, stylus.y);
   ctx.stroke();
 
-  // Pivot joints
   for (const pt of [anchor, elbow]) {
     ctx.beginPath();
     ctx.arc(pt.x, pt.y, 7, 0, Math.PI * 2);
@@ -176,7 +205,6 @@ function drawPantographArms(stylus) {
     ctx.fill();
   }
 
-  // Tracer handle
   ctx.beginPath();
   ctx.arc(tracer.x, tracer.y, 9, 0, Math.PI * 2);
   ctx.fillStyle = "#a78bfa";
@@ -185,7 +213,6 @@ function drawPantographArms(stylus) {
   ctx.strokeStyle = "#ffffff";
   ctx.stroke();
 
-  // Carving stylus
   ctx.beginPath();
   ctx.arc(stylus.x, stylus.y, 7, 0, Math.PI * 2);
   ctx.fillStyle = state.drawing ? "#2dd4bf" : "#f59e0b";
@@ -196,7 +223,7 @@ function drawPantographArms(stylus) {
 }
 
 function render() {
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.clearRect(0, 0, BASE_WIDTH, BASE_HEIGHT);
 
   drawTracerPad();
   drawGeode();
@@ -206,46 +233,56 @@ function render() {
   requestAnimationFrame(render);
 }
 
-canvas.addEventListener("pointerdown", (event) => {
-  state.isPointerDown = true;
-  state.lastStylus = null;
-  canvas.setPointerCapture(event.pointerId);
-  updateTracer(getCanvasPoint(event));
-});
+function bindEvents() {
+  window.addEventListener("resize", resizeCanvas);
 
-canvas.addEventListener("pointermove", (event) => {
-  updateTracer(getCanvasPoint(event));
-});
+  canvas.addEventListener("pointerdown", (event) => {
+    state.isPointerDown = true;
+    state.lastStylus = null;
+    canvas.setPointerCapture(event.pointerId);
+    updateTracer(getCanvasPoint(event));
+  });
 
-canvas.addEventListener("pointerup", () => {
-  state.isPointerDown = false;
-  state.lastStylus = null;
-  statusText.textContent = "Ready — drag or move cursor on the left pad";
-});
+  canvas.addEventListener("pointermove", (event) => {
+    updateTracer(getCanvasPoint(event));
+  });
 
-canvas.addEventListener("pointercancel", () => {
-  state.isPointerDown = false;
-  state.lastStylus = null;
-});
+  canvas.addEventListener("pointerup", () => {
+    state.isPointerDown = false;
+    state.lastStylus = null;
+    statusText.textContent = "Ready — drag or move cursor on the left pad";
+  });
 
-scaleSlider.addEventListener("input", () => {
-  state.scale = Number(scaleSlider.value);
-  scaleValue.textContent = `${state.scale.toFixed(1)}x`;
-});
+  canvas.addEventListener("pointercancel", () => {
+    state.isPointerDown = false;
+    state.lastStylus = null;
+  });
 
-toggleTraceBtn.addEventListener("click", () => {
-  state.drawing = !state.drawing;
-  state.lastStylus = null;
-  toggleTraceBtn.textContent = state.drawing ? "Pause Drawing" : "Resume Drawing";
-  statusText.textContent = state.drawing ? "Drawing enabled" : "Drawing paused";
-});
+  scaleSlider.addEventListener("input", () => {
+    state.scale = Number(scaleSlider.value);
+    scaleValue.textContent = `${state.scale.toFixed(1)}x`;
+  });
 
-clearBtn.addEventListener("click", () => {
-  state.segments = [];
-  state.carvedPoints = [];
-  state.lastStylus = null;
-  scoreText.textContent = "Crystals traced: 0";
-  statusText.textContent = "Geode cleared";
-});
+  toggleTraceBtn.addEventListener("click", () => {
+    state.drawing = !state.drawing;
+    state.lastStylus = null;
+    toggleTraceBtn.textContent = state.drawing ? "Pause Drawing" : "Resume Drawing";
+    statusText.textContent = state.drawing ? "Drawing enabled" : "Drawing paused";
+  });
 
-requestAnimationFrame(render);
+  clearBtn.addEventListener("click", () => {
+    state.segments = [];
+    state.carvedPoints = [];
+    state.lastStylus = null;
+    scoreText.textContent = "Crystals traced: 0";
+    statusText.textContent = "Geode cleared";
+  });
+}
+
+function initScene() {
+  resizeCanvas();
+  bindEvents();
+  requestAnimationFrame(render);
+}
+
+initScene();
